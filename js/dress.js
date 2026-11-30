@@ -4,6 +4,7 @@
    - 같은 구역은 언제나 같은 모습(구역 id로 정한 난수).
    - env.dress: 'proto' | 'forest' | 'crossroad' | 'treeLane' | 'bushLane' | 'pumpkinLane' | 'valley' | 'ruins' | 'crypt' | 'graveyard' | false(끄기). 생략하면 env로 짐작한다.
    - env.dressDensity: 배치 밀도 배율(기본 1).
+   - env.dressZones: [{ theme, z: [z0, z1] }] — 한 구역 안에서 z 구간마다 다른 테마로 꾸민다(골짜기 아래는 숲, 위는 폐허).
    결과: decor와 같은 형식 [pack, name, [x, y, z], rotY, scale] 의 배열. (node 검증 도구에서도 쓸 수 있게 three.js를 쓰지 않는다) */
 
 export function themeOf(env) {
@@ -47,7 +48,9 @@ export function dressArea(areaId, area, objects) {
     && (opt.ignoreOpenings || !inOpening(x, z, rad + 0.3, opt.inD, opt.outD))
     && (opt.overlap || placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) > (pr + rad) * 0.75));
   // 소품 하나: spec = [pack, name, 반지름(m, 배율 1일 때), 배율 최소, 배율 최대, 높이 y(m)]
+  let zone = null;   // dressZones: 지금 꾸미는 z 구간
   const put = (spec, x, z, rot, opt = {}) => {
+    if (zone && !(z >= zone[0] && z < zone[1])) return false;
     const [pack, name, rad = 0.4, s0 = 0.8, s1 = s0, y = 0] = spec, sc = between(s0, s1), rr = rad * sc;
     if (!free(x, z, rr, opt)) return false;
     out.push([pack, name, [x, y, z], rot ?? r() * 6.28, sc]);
@@ -73,7 +76,9 @@ export function dressArea(areaId, area, objects) {
       if (put(specFn(x, z), x, z, undefined, opt)) i++;
     }
   };
-  GEN[theme]({ env, w, d, r, pick, between, put, along, scatter, out });
+  const ctx = { env, w, d, r, pick, between, put, along, scatter, out };
+  if (!env.dressZones) GEN[theme](ctx);
+  else for (const zn of env.dressZones) if (GEN[zn.theme]) { zone = zn.z; GEN[zn.theme](ctx); }
   return out;
 }
 

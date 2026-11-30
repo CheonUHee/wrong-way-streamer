@@ -120,6 +120,7 @@ async function play(effects, st, token, changed = false) {
     else if (e.type === 'gain') { sfx.play('pickup'); const it = stage.items[e.item]; syncInv(S.inv.lastIndexOf(it.name)); toastItem(it); tutorial.check('@gain'); }
     else if (e.type === 'ask') { sfx.play('voice.ask'); S.askedAt = Date.now(); say(e.text, 'normal', 6000); tutorial.check('@ask'); }
     else if (e.type === 'lose') syncInv();
+    else if (e.type === 'save') { sfx.play('button'); toast('💾 세이브 포인트: 쓰러지면 여기서 다시 시작해요', 2600); addLine('💾 세이브 포인트에 저장했습니다', 'sys'); }
     else if (e.type === 'render') view.render(stage, S);
     else if (e.type === 'goto') {
       // 화면이 어두워지는 사이에 바위에 맞았으면(token이 바뀜) 구역을 옮기지 않는다

@@ -104,7 +104,10 @@ for (const stage of targets) {
   /* ── 2. 배치 ── */
   for (const [aid, a] of Object.entries(areas)) {
     const hw = (a.env?.w || 0) / 2, hd = (a.env?.d || 0) / 2;
-    const inside = (x, z, m = 0) => Math.abs(x) <= hw - m && Math.abs(z) <= hd - m;
+    // 동·서 벽의 개구부(골짜기 틈새) 안쪽 깊이 1.6m까지는 구역 안으로 친다(틈새 안에 숨는 자리)
+    const inOpening = (x, z) => [['west', -1], ['east', 1]].some(([side, sg]) => Math.sign(x) === sg && Math.abs(x) <= hw + 1.6
+      && (a.env?.openings?.[side] || []).some(o => Math.abs(z - o.x) <= o.w / 2 - 0.3));
+    const inside = (x, z, m = 0) => (Math.abs(x) <= hw - m || inOpening(x, z)) && Math.abs(z) <= hd - m;
     for (const [eid, en] of Object.entries(a.entries || {})) if (!inside(en.pos[0], en.pos[1], 0.3)) W(`구역 ${aid} 입구 ${eid}: 구역 밖`);
     const here = objs.filter(o => o.area === aid);
     for (const o of here) {

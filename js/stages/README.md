@@ -45,7 +45,7 @@ room: {
     ground: 0x4f6b45, sky: 0x1d1b33, border: 'fence', dim: true,   // outdoor
     openings: { north: [{ x: 0, w: 1.28, h: 2.24 }] },            // 벽·울타리에 비울 자리(문·아치 위치)
   },
-  entries: { start: { pos: [x, z], look: [x, y, z] } },           // 들어왔을 때 서는 곳과 보는 곳
+  entries: { start: { pos: [x, z], look: [x, y, z] } },           // 들어왔을 때 서는 곳과 보는 곳(label: 위치 이름, at: 다시 일어났을 때 그 오브젝트 앞에 있는 것으로 침)
   decor: [[pack, name, [x, y, z], rotY, scale]],                  // 배경 소품. AI에게 알리지 않는다
   enter: { do: ['ask:어느 쪽으로 갈까?'] },                        // 선택: 처음 들어설 때 한 번 실행
   aiNote: '…',                                                   // 선택: 이 구역에서 AI에게 덧붙일 설명
@@ -58,9 +58,10 @@ room: {
 환경 옵션
 - 방(room): `grid: true`(프로토타입 격자 벽·바닥) · `colors: { wall, wainscot, trim, ceil }` · `glowColor`(개구부 뒤 빛 색) · 개구부마다 `glow` 색
 - 야외(outdoor): `border: 'fence' | 'bush' | 'cliff' | 'none'` · `backdrop: false`(경계 밖 기본 나무 끄기) · `day: true`(낮 조명) · `path: 폭`(가운데 흙길) · `trails: [[x1, z1, x2, z2, 폭], …]`(흙길 여러 갈래, 평지 전용) · `slope: 기울기`(북쪽으로 1m 갈 때 올라가는 높이. 땅·소품·오브젝트·눈높이에 모두 적용)
-- `cliff`: 동·서 변에 큰 바위 절벽을 세우고, `openings` 자리는 틈새(숨을 곳)로 비운다
+- `cliff`: 동·서 변에 큰 바위 절벽을 세우고, `openings` 자리는 틈새(숨을 곳)로 비운다(구멍 가운데에서 반폭 + 2m 안에는 절벽 바위를 두지 않는다. `depth`: 안쪽 벽까지 거리, 기본 3.6m)
+- `groundZones: [{ z: [z0, z1], ground, pathColor }]`: 한 구역 안에서 z 구간마다 땅·길 색을 바꾼다(예: 스테이지 3 숲 골짜기 → 폐허)
 - 자동 꾸미기(`js/dress.js`): 가장자리·경계 밖·절벽 위를 테마 소품으로 빽빽하게 채운다. 오브젝트·서는 자리·입구·개구부 앞은 비워 둔다. 규칙·AI에는 영향이 없다.
-  `dress: 'proto' | 'forest' | 'crossroad' | 'treeLane' | 'bushLane' | 'pumpkinLane' | 'valley' | 'ruins' | 'crypt' | 'graveyard' | false`(생략하면 env로 짐작) · `dressDensity: 1`(밀도 배율). 같은 구역은 언제나 같은 배치(구역 id로 정한 난수)
+  `dress: 'proto' | 'forest' | 'crossroad' | 'treeLane' | 'bushLane' | 'pumpkinLane' | 'valley' | 'ruins' | 'crypt' | 'graveyard' | false`(생략하면 env로 짐작) · `dressDensity: 1`(밀도 배율) · `dressZones: [{ theme, z: [z0, z1] }]`(z 구간마다 다른 테마). 같은 구역은 언제나 같은 배치(구역 id로 정한 난수)
 
 ### 주기 위험(hazard): 굴러오는 바위·통
 
@@ -126,7 +127,7 @@ hazard: {
   · `react:감정:대사1|대사2`(화면 연출: 그 순간 한별의 표정과 말풍선이 바로 바뀜. 후보 중 하나를 고르고 AI 기록에도 남김. 예: `react:shout:으아악?! 깜짝이야!!`)
 - 규칙의 `sfx`: 그 규칙이 실행될 때 낼 소리(`js/sfx.js`의 id, 여러 개면 배열). 예: `sfx: 'gate'`, `sfx: ['candle.on', 'chest.open']`. 없으면 물건 종류(door·button·lever·chest)와 상태가 바뀌었는지로 기본 소리를 고른다
 - 구역의 `ambience: 'collapse'`(무너지는 소리 환경음), `quake: 0.05`(카메라가 계속 조금 흔들림)
-  · `ask:질문`(한별이 시청자에게 묻고, 대답이 올 때까지 최대 30초 스스로 움직이지 않음) · `checkpoint`(지금 상태를 저장. 죽으면 이 상태로 구역 입구에서 다시)
+  · `ask:질문`(한별이 시청자에게 묻고, 대답이 올 때까지 최대 30초 스스로 움직이지 않음) · `checkpoint`(지금 상태를 저장. 죽으면 이 상태로 구역 입구에서 다시) · `checkpoint:입구id`(세이브 포인트: 그 입구를 다시 시작할 자리로 저장하고 "💾 세이브 포인트" 알림을 띄움)
 - 함정(규칙에 `die`·`enemy`가 있는 오브젝트)은 멀리서 바로 건드리지 못하고 먼저 다가가기만 한다(말릴 수 있는 한 박자)
 - 죽음에서 배우기: 오브젝트 때문에 죽으면 그 오브젝트 설명에 "⚠ 전에 이걸 건드렸다가 쓰러졌다"가 붙고, [죽은 기록]에 "배운 것"이 남는다. 한별은 채팅으로는 같은 함정에 다시 가지 않지만 후원 지시는 따른다
 - AI 기억: [최근 기록](최근 8줄) 외에 [지금까지 해낸 일](상태를 바꾼 결과 6개)과 [기억해 둔 시청자 말](플레이어의 채팅·후원 4개, 가장 최근 표시)을 따로 준다. 여러 구역을 오가는 퍼즐에서 단서의 짝과 진행 상황을 잊지 않게 한다. 다른 시청자 후원은 그 턴에만 따르고 따로 기억하지 않는다

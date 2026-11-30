@@ -138,6 +138,16 @@ function buildOutdoor(env) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(env.path, d * Math.hypot(1, slope)), mat(env.pathColor || 0x8a7356));
     p.rotation.x = -Math.PI / 2 + Math.atan(slope); p.position.y = 0.01; envGroup.add(p);
   }
+  // 땅 색 구간: env.groundZones = [{ z: [z0, z1], ground, pathColor }]. 한 구역 안에서 풍경이 바뀌는 곳(골짜기 → 폐허)
+  for (const g of env.groundZones || []) {
+    const z0 = Math.max(g.z[0], -(d + 40) / 2), z1 = Math.min(g.z[1], (d + 40) / 2), len = (z1 - z0) * Math.hypot(1, slope), zc = (z0 + z1) / 2;
+    const strip = (width, color, y) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(width, len), mat(color));
+      m.rotation.x = -Math.PI / 2 + Math.atan(slope); m.position.set(0, gy(zc) + y, zc); envGroup.add(m);
+    };
+    if (g.ground) strip(w + 40, g.ground, 0.004);
+    if (g.pathColor && env.path) strip(env.path, g.pathColor, 0.012);
+  }
   // 흙길 여러 갈래(평지 전용): env.trails = [[x1, z1, x2, z2, 폭], …]. 갈림길 공터처럼 길이 어디로 나는지 보여 준다
   for (const [x1, z1, x2, z2, tw = 1.4] of env.trails || []) {
     const len = Math.hypot(x2 - x1, z2 - z1);
@@ -181,17 +191,25 @@ function buildCliffs(env, r) {
   const { w, d } = env, low = ['Rock_1_J_Color1', 'Rock_1_K_Color1', 'Rock_1_L_Color1', 'Rock_1_M_Color1'], high = ['Rock_1_N_Color1', 'Rock_1_O_Color1', 'Rock_1_P_Color1', 'Rock_1_Q_Color1'];
   const pk = a => a[Math.floor(r() * a.length)];
   for (const name of ['west', 'east']) {
-    const side = SIDES[name](w, d), sg = Math.sign(side.fixed);
-    for (const [a, b] of segments(side.len + 8, env.openings?.[name])) {      // 길 양끝 너머까지 이어 붙인다
+    const side = SIDES[name](w, d), sg = Math.sign(side.fixed), opens = env.openings?.[name] || [];
+    // 바위는 반지름이 2m 안팎이라 가운데만 구멍 밖에 두면 구멍을 거의 덮는다(틈새가 길과 구분되지 않았다).
+    // 구멍 가운데에서 이만큼 떨어진 자리에만 둔다: 낮은 바위(벽 앞줄)는 구멍 반폭 + 2m, 높은 바위(뒷줄)는 + 1.4m
+    const clear = (u, pad) => opens.every(o => Math.abs(u - o.x) >= o.w / 2 + pad);
+    for (const [a, b] of segments(side.len + 8, opens)) {      // 길 양끝 너머까지 이어 붙인다
       for (let u = a + 1.1; u < b - 0.6; u += 2.2) {
-        place(envGroup, 'forest', pk(low), { pos: lift(at(side, u, -0.2, side.fixed + sg * (0.9 + r() * 0.4)).toArray()), rotY: r() * 6.28, scale: 1 + r() * 0.3 });
-        place(envGroup, 'forest', pk(high), { pos: lift(at(side, u + 1.1, 0, side.fixed + sg * (2.6 + r())).toArray()), rotY: r() * 6.28, scale: 1.2 + r() * 0.4 });
+        const s1 = 1 + r() * 0.3, o1 = 0.9 + r() * 0.4, s2 = 1.2 + r() * 0.4, o2 = 2.6 + r(), n1 = pk(low), n2 = pk(high), y1 = r() * 6.28, y2 = r() * 6.28;   // 난수 순서는 그대로(다른 곳 모양이 바뀌지 않게)
+        if (clear(u, 2)) place(envGroup, 'forest', n1, { pos: lift(at(side, u, -0.2, side.fixed + sg * o1).toArray()), rotY: y1, scale: s1 });
+        if (clear(u + 1.1, 1.4)) place(envGroup, 'forest', n2, { pos: lift(at(side, u + 1.1, 0, side.fixed + sg * o2).toArray()), rotY: y2, scale: s2 });
       }
     }
-    for (const o of env.openings?.[name] || []) {      // 틈새: 벽에 난 구멍 + 안쪽을 막는 바위 + 그늘
-      place(envGroup, 'forest', pk(low), { pos: lift(at(side, o.x, -0.2, side.fixed + sg * (o.depth || 3.2)).toArray()), rotY: r() * 6.28, scale: 1.1 });
-      const shade = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), mat(0x2b3324)); shade.rotation.x = -Math.PI / 2;
-      shade.position.set(...lift(at(side, o.x, 0.03, side.fixed + sg * 0.6).toArray())); envGroup.add(shade);
+    for (const o of opens) {      // 틈새: 벽에 난 구멍 + 안쪽 벽(낮은 바위 둘 + 높은 바위) + 바닥 그늘
+      const dep = o.depth || 3.6;
+      // 안쪽 벽: 낮은 바위 두 개 + 그 뒤 높은 바위 세 개. 빈틈이 있으면 절벽 위 숲이 비쳐 '옆길'처럼 보였다
+      for (const du of [-o.w / 4, o.w / 4]) place(envGroup, 'forest', pk(low), { pos: lift(at(side, o.x + du, -0.2, side.fixed + sg * (dep + 0.6)).toArray()), rotY: r() * 6.28, scale: 1.0 });
+      for (const du of [-o.w / 2, 0, o.w / 2]) place(envGroup, 'forest', pk(high), { pos: lift(at(side, o.x + du, 0, side.fixed + sg * (dep + 1.8)).toArray()), rotY: r() * 6.28, scale: 1.35 });
+      const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 24), mat(0x3a3a2c)); shade.rotation.x = -Math.PI / 2;
+      shade.scale.set(1.3, o.w / 2, 1);               // 틈새 바닥을 덮는 어두운 타원(길 쪽 흙과 구분)
+      shade.position.set(...lift(at(side, o.x, 0.03, side.fixed + sg * 1.0).toArray())); envGroup.add(shade);
     }
   }
 }
@@ -448,7 +466,14 @@ function rockBall(r, color = 0x8f877b) {
   band.rotation.y = Math.PI / 2; m.add(band);
   return m;
 }
-export const hazardStatus = () => hz?.phase || null;
+// 바위가 이미 한별(카메라) 옆을 지나 아래로 굴러갔는가. 긴 골짜기에서는 바위가 굴러가는 시간이 길어서,
+// 지나간 뒤에도 'roll'이라고 하면 AI가 그동안 움직이지 않았다(main.js: 경고·굴러옴 중에는 대기). 지나간 뒤는 잠잠과 같다
+function hazardPassed() {
+  if (!hz?.mesh || hz.phase !== 'roll') return false;
+  const H = hz.spec, dir = Math.sign(H.to - H.from) || 1;
+  return (hz.mesh.position.z - camera.position.z) * dir > (H.radius || 1) + 0.5;
+}
+export const hazardStatus = () => !hz ? null : hazardPassed() ? 'calm' : hz.phase;
 function stepHazard(dt) {
   if (!hz) return;
   const H = hz.spec, roll = Math.abs(H.to - H.from) / (H.speed || 8), warn = H.warn ?? 2.5;
@@ -460,7 +485,7 @@ function stepHazard(dt) {
   if (phase === 'warn' && hz.phase !== 'warn') sfx.warnRumble(kind);   // 경고: 멀리서 커지는 쿠르르릉
   hz.phase = phase;
   $('warn').textContent = H.warnText || '⚠ 쿠르르릉… 위에서 뭔가 굴러온다!';
-  $('warn').classList.toggle('show', phase === 'warn' || phase === 'roll');
+  $('warn').classList.toggle('show', phase === 'warn' || (phase === 'roll' && !hazardPassed()));
   if (phase === 'warn') shake = Math.max(shake, 0.06);
   if (!hz.mesh) return;
   hz.mesh.visible = phase === 'roll';

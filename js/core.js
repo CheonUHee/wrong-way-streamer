@@ -22,7 +22,9 @@ function saveCheckpoint(s) { s.checkpoint = { area: s.area, entry: s.entry, flag
 // 죽은 뒤 체크포인트(마지막으로 들어온 안전한 구역의 입구)로 되돌린다. 죽은 기억(deaths, history)은 남긴다.
 export function respawn(stage, s) {
   const c = s.checkpoint;
-  Object.assign(s, { area: c.area, entry: c.entry, flags: { ...c.flags }, inv: [...c.inv], at: null, near: null, noticed: null, asking: null, dead: false });
+  // 입구에 at(오브젝트 id)이 있으면 그 앞에서 일어난다(세이브 포인트 틈새: 다시 일어난 곳이 틈새 안이라는 것을 AI도 안다)
+  const at = stage.areas[c.area]?.entries?.[c.entry]?.at || null;
+  Object.assign(s, { area: c.area, entry: c.entry, flags: { ...c.flags }, inv: [...c.inv], at, near: null, noticed: null, asking: null, dead: false });
   s.last = `쓰러졌다가 ${areaName(stage, s.area)}의 ${spotLabel(stage, s)}에서 다시 일어났다`;
   // 최근 기록에는 쓰러지기 전에 숨었던 곳("네 번째 바위 틈새에 쏙 숨었다")이 남아 있어, 다시 일어난 뒤에도 거기 있다고 여겼다(스테이지 3).
   // 위치가 바뀌었다는 것을 기록에 못 박는다
@@ -178,7 +180,11 @@ function applyDo(stage, s, list, effects, o) {
     else if (cmd === 'clear') { s.cleared = true; effects.push({ type: 'clear' }); }
     // ask: 한별이 시청자에게 묻고, 대답이 올 때까지 스스로 움직이지 않는다
     // checkpoint: 지금까지 한 일(플래그·아이템)을 저장한다. 죽으면 이 구역 입구에서, 이 상태로 다시 시작
-    else if (cmd === 'checkpoint') saveCheckpoint(s);
+    // checkpoint:입구id — 세이브 포인트: 그 입구(예: 틈새 안)를 다시 시작할 자리로 삼는다. 저장했다는 알림이 뜬다
+    else if (cmd === 'checkpoint') {
+      if (arg) { s.entry = arg; effects.push({ type: 'save' }); }
+      saveCheckpoint(s);
+    }
     else if (cmd === 'ask') { s.asking = arg; effects.push({ type: 'ask', text: arg }); }
     // puff: 화면 연출만. 대상(촛대)에 불이 잠깐 붙었다가 꺼진다(오답이어도 '붙긴 붙었다'가 보이게). 규칙 판정에는 영향 없음
     // pop: 화면 연출만. 대상(가짜 문)에서 깜짝 장난감이 튀어나왔다 들어간다
