@@ -10,7 +10,7 @@ const SCENES = [
   ['room2', 0, 'room2', [-0.4, 2.9], [0.8, 0.8, -4], 0.1],           // 책상 위 열쇠(오른쪽) · 잠긴 문
   ['room3', 0, 'room3', [0, 3.3], [0, 1.3, -4], 0.15],               // 두 문과 안내판
   ['glade', 1, 'glade', [0, 1.2], [0, -40, 0.6], 15],                // 갈림길 공터를 바로 위에서
-  ['valley', 2, 'valley', [1.2, 34], [-1.0, 1.3, 16], 1.0, () => { const h = window.__hz(); return h.phase === 'roll' && h.mesh.position.z > 11 && h.mesh.position.z < 18; }, [-3.4, 0.9, 25]],   // 굴러오는 바위와 왼쪽 두 번째 틈새
+  ['valley', 2, 'valley', [1.2, 34], [-1.0, 1.3, 16], 1.0, () => { const h = window.__hz(); return h.phase === 'roll' && h.mesh.position.z > 11 && h.mesh.position.z < 18; }, [-4.5, 0.9, 25]],   // 굴러오는 바위와 왼쪽 두 번째 틈새(숨는 자리 x -4.5)
 ];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
