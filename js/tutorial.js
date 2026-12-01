@@ -57,12 +57,11 @@ export const ART = {
     + `<text x="31" y="135" font-size="14" text-anchor="middle">🗝️</text>` + arrow(46, 112, 132, 92)
     + chatBox(96, 152, '나', '열쇠를 문에 써', 124)),
   // 한별이 물어볼 때: 채팅으로 대답하면 그대로 따른다
-  ask: svg(defs + photo('room3') + cam(246, 84) + bubble(150, 128, '어느 문으로 갈까?', 96)
-    + chatBox(12, 150, '나', '왼쪽 문!', 92) + arrow(60, 148, 110, 112)),
+  ask: svg(defs + photo('room3') + cam(246, 84) + bubble(150, 128, '어느 문으로 갈까?', 96)),
   // 퍼즐 힌트: 한별도 안내판은 읽지만 그게 어느 문인지는 모른다 → 플레이어가 위치를 알려 준다
   clue: svg(defs + photo('room3')
     + `<rect x="138" y="66" width="44" height="20" rx="4" fill="none" stroke="${C.acc}" stroke-width="2.5"/>`
-    + tag(160, 50, '한별: "GOAL… 어느 문?"') + ring(115, 96, 22, C.ok)
+    + ring(115, 96, 22, C.ok)
     + chatBox(12, 150, '나', '왼쪽 문이야!', 112) + arrow(70, 148, 106, 122)),
   // 채팅과 후원: 실제 채팅창과 같은 HTML·스타일(css .log)로 그린다. 채팅은 붐비면 놓치고, 후원은 반드시 읽힌다
   dona: chatArt([
