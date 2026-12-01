@@ -549,10 +549,30 @@ function planPath(from, to, targetId) {
     // 굴러오는 위험이 있는 골짜기에서는 '길로 나온다'가 바위에 맞는 범위(|x| < lane/2) 안으로 들어오는 것이어야 한다.
     // 벽 쪽(±3.1)까지만 나오면 바위 범위(±3) 밖이라, 같은 쪽 틈새를 건너뛰어 벽을 따라 걸어도 맞지 않았다(1→3번 틈새)
     const H = curArea.hazard, wall = curArea.env.w / 2 - 0.9;
-    const lim = H ? Math.min(wall, (H.lane || 3) / 2 - 0.5) : wall, inLane = p => v3(THREE.MathUtils.clamp(p.x, -lim, lim), EYE, p.z);
-    if (Math.abs(to.x) > lim) path.unshift(inLane(to));
-    if (Math.abs(from.x) > lim) path.unshift(inLane(from));
-    if (path.length > 1) return path;
+    const lim = H ? Math.min(wall, (H.lane || 3) / 2 - 0.5) : wall;
+    const inF = Math.abs(from.x) > lim, inT = Math.abs(to.x) > lim;
+    if (inF || inT) {
+      // V자로 들고 난다(2026-12-02): 틈새에서 나올 때부터 가는 쪽(z)으로 비스듬히 나오고, 들어갈 때도 비스듬히 들어간다.
+      // 전에는 길로 직각으로 나왔다가 직각으로 들어가(T자) 길 위에 오래 머물러 바위에 자주 스쳤다.
+      // 비스듬한 폭(ZK)은 틈새 입구(폭 3.6m) 안에서 벽선(±4)을 지나도록 1.4m까지만 준다
+      const ZK = 1.4, dz = to.z - from.z, sz = Math.sign(dz) || 1, k = Math.min(Math.abs(dz) / 2, ZK);
+      const sF = Math.sign(from.x), sT = Math.sign(to.x);
+      const exit = inF ? v3(sF * lim, EYE, from.z + sz * k) : null;
+      const entry = inT ? v3(sT * lim, EYE, to.z - sz * k) : null;
+      const pts = [];
+      if (exit) pts.push(exit);
+      // 먼 거리(같은 쪽 틈새 건너뛰기, 한 칸보다 먼 이동)는 길 가운데(x 0)를 따라 걷는다.
+      // 길가(±2.5)를 따라 걸으면 길가의 풀·돌 꾸밈을 뚫고 지나갔다(n → n+2 이동)
+      const a = exit || from, b = entry || to;
+      const far = Math.abs(b.z - a.z) > 2 * (lim + 0.5) && (sF === sT || Math.abs(dz) > 14 || !inF || !inT);
+      if (far) {
+        const c = lim + 0.5;   // 가장자리에서 가운데까지 대각선으로 가는 거리
+        pts.push(v3(0, EYE, a.z + sz * c), v3(0, EYE, b.z - sz * c));
+      }
+      if (entry) pts.push(entry);
+      path.unshift(...pts);
+      return path;
+    }
   }
   for (const o of objectsNow) {
     if (o.id === targetId || o.solid === false || o.pos[1] > 0.5) continue;

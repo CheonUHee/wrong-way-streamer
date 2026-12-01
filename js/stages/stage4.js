@@ -166,6 +166,7 @@ export default {
     {
       id: 'oil', area: 'vault', name: '빨간 통', showIf: '!oilTaken',
       model: { pack: 'proto', name: 'Can_A', tint: 0xd8433a }, pos: [2.4, 0, 1.6], stand: [1.3, 1.6], look: [2.4, 0.3, 1.6], solid: false,
+      fx: { sparkle: {} },   // 주울 수 있는 아이템이라는 표시(배경 소품과 구분). 해골 열쇠·스테이지 1 아이템과 같은 반짝이
       desc: '황금 상자 옆 바닥에 놓인 작은 빨간 통',
     },
     { id: 'backFromVault', area: 'vault', name: '대전당으로 가는 통로', kind: 'spot', solid: false, exit: 'hall@fromVault', pos: [-3.9, 0, 0], stand: [-3.3, 0], look: [-5, 1.3, 0], desc: '왼쪽, 대전당으로 돌아가는 통로' },

@@ -85,6 +85,8 @@ export default {
       decor: [
         // 틈새마다 다른 표식(MARKS)
         ...NICHES.map(([x, z], i) => [MARKS[i][2][0], MARKS[i][2][1], [Math.sign(x) * 6, 0, z - 0.9], x > 0 ? -Math.PI / 2 : Math.PI / 2, MARKS[i][3]]),
+        // 빨간 깃발(6번)만 덩그러니 서 있어 어색했다(2026-12-02): 깃발 뒤(틈새 안쪽)에 돌기둥을 세워 기둥에 건 깃발처럼 보이게
+        ['dungeon', 'pillar', [Math.sign(NICHES[5][0]) * 6.6, 0, NICHES[5][1] - 0.9], 0, 0.8],
         // 이어지는 여정: 등 뒤(남쪽)는 방금 지나온 숲 공터의 덤불 출구(스테이지 2)
         ['forest', 'Bush_1_C_Color1', [-2.6, 0, 47.2], 0.4, 2.8],
         ['forest', 'Bush_3_A_Color1', [2.7, 0, 47.4], 1.9, 2.8],
