@@ -73,7 +73,7 @@ viewers는 구경만 하는 시청자의 리액션이다(웃음, 감탄, 놀림,
 const ENGLISH_RATE = 0.3;           // 영어 추임새를 허용하는 턴의 비율(0~1). 낮출수록 드물게 나온다
 export function buildPrompt(msgs) {
   // 방향(왼쪽·오른쪽)은 플레이어가 마지막으로 말을 보낸 순간의 화면 기준으로 계산한다(main.js가 pose를 찍어 둔다)
-  const c = context(msgs.filter(m => m.role === 'me' && m.pose).at(-1)?.pose);
+  const c = context(msgs.filter(m => m.role === 'me' && m.pose).at(-1)?.pose, msgs.filter(m => m.role === 'me').map(m => m.text));
   const chat = msgs.length ? msgs.map(m => `- [${m.kind === 'dona' ? '후원' : '채팅'}] ${m.nick || '시청자'}: ${m.text}`).join('\n') : '없음';
   // 후원이 있으면 이번 턴에 따라야 할 후원을 코드에서 못 박는다(모델이 호기심을 핑계로 후원을 무시하는 일이 있어서)
   const lastDona = msgs.filter(m => m.kind === 'dona').at(-1);

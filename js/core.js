@@ -10,7 +10,7 @@ export const ACTION_TYPES = ['move', 'interact', 'pickup', 'use', 'explore', 'id
 export function createState(stage) {
   const s = {
     stageId: stage.id, area: stage.start.area, entry: stage.start.entry,
-    flags: { ...(stage.flags || {}) }, inv: [], at: null, near: null, noticed: null, asking: null, seen: [], visited: [stage.start.area],
+    flags: { ...(stage.flags || {}) }, inv: [], at: null, near: null, noticed: null, asking: null, seen: [], revealed: [], visited: [stage.start.area],
     cleared: false, dead: false, deaths: [], checkpoint: null,
     last: '방송을 막 시작했다', history: [],
   };
@@ -56,6 +56,20 @@ export const all = (s, list) => [].concat(list || []).every(c => cond(s, c));
 export const areaName = (stage, id) => stage.areas[id]?.name || id;
 export const objectById = (stage, id) => stage.objects.find(o => o.id === id);
 export const objectsIn = (stage, s, area = s.area) => stage.objects.filter(o => o.area === area && all(s, o.showIf));
+// far: { name, desc, within, word } — 멀리서는 정체가 안 보이는 것(스테이지 3 틈새 표식). within(m) 안에 들어오거나
+// 플레이어가 word(예: '빨간 깃발')를 말하면 그때부터 진짜 이름·설명을 안다. 한 번 알면 계속 안다(s.revealed).
+// 전에는 일곱 틈새의 표식을 처음부터 다 알아, 등불 틈새 옆에서 아직 안 보이는 빨간 깃발 틈새를 이름으로 불렀다(2026-12-02)
+export const known = (s, o) => !o.far || (s.revealed || []).includes(o.id);
+export const nameOf = (s, o) => (known(s, o) ? o.name : o.far.name);
+export function reveal(stage, s, pose, said = []) {
+  s.revealed ||= [];
+  for (const o of objectsIn(stage, s)) {
+    if (!o.far || s.revealed.includes(o.id)) continue;
+    const near = pose && Math.hypot(o.pos[0] - pose.x, o.pos[2] - pose.z) <= (o.far.within ?? 15);
+    const told = o.far.word && said.some(t => t.includes(o.far.word));
+    if (near || told) s.revealed.push(o.id);
+  }
+}
 // desc: 문자열 또는 [[조건, 문장], ..., 기본 문장]
 export function describe(s, o) {
   if (!Array.isArray(o.desc)) return o.desc;
@@ -248,14 +262,23 @@ export function promptContext(stage, s, pose = null) {
   const hide = stage.areas[s.area]?.hazard && pose ? objectsIn(stage, s).filter(o => o.safe && o.stand)
     .reduce((b, o) => { const d = Math.hypot(o.stand[0] - pose.x, o.stand[1] - pose.z); return !b || d < b.d ? { o, d } : b; }, null) : null;
   const near = o => hide?.o === o ? ' (지금 가장 가까운 숨을 곳)' : '';
-  const objs = objectsIn(stage, s).map(o => `- ${o.id}: ${describe(s, o)}${near(o)}${where(o)}${leadsTo(o)}${s.seen.includes(o.id) ? '' : ' (아직 가까이서 안 봄)'}${killed.has(o.id) ? ' (⚠ 전에 이걸 건드렸다가 쓰러졌다)' : alikeTag(o)}`);
+  // 위험이 굴러오는 길에서 숨을 곳의 순서: 지금 바로 옆을 지나는 곳 / 바로 위(위험이 오는 쪽) 다음 곳 / 이미 지나온 아래쪽.
+  // 걷는 동안 "A에서 B로 가는 중"만 알아, 등불 틈새 옆에서 "왼쪽으로 숨어"를 듣고 목적지인 먼 빨간 깃발 틈새를 골랐다(2026-12-02)
+  const H = stage.areas[s.area]?.hazard, up = H ? Math.sign(H.from - H.to) : 0;
+  const safes = H && pose ? objectsIn(stage, s).filter(o => o.safe && o.pos) : [];
+  const passing = safes.filter(o => Math.abs(o.pos[2] - pose.z) < 3.5).sort((a, b) => Math.hypot(a.pos[0] - pose.x, a.pos[2] - pose.z) - Math.hypot(b.pos[0] - pose.x, b.pos[2] - pose.z))[0];
+  const nextUp = safes.filter(o => o !== passing && (o.pos[2] - pose.z) * up >= 3.5).sort((a, b) => (a.pos[2] - b.pos[2]) * up)[0];
+  const order = o => !safes.includes(o) ? '' : o === passing ? ' (지금 바로 옆)' : o === nextUp ? ' (바로 위 다음 숨을 곳)' : (o.pos[2] - pose.z) * up < 0 ? ' (아래쪽, 이미 지나옴)' : ' (더 위쪽)';
+  const desc = o => (known(s, o) ? describe(s, o) : o.far.desc);
+  const objs = objectsIn(stage, s).map(o => `- ${o.id}: ${desc(o)}${near(o)}${order(o)}${where(o)}${leadsTo(o)}${s.seen.includes(o.id) ? '' : ' (아직 가까이서 안 봄)'}${killed.has(o.id) ? ' (⚠ 전에 이걸 건드렸다가 쓰러졌다)' : alikeTag(o)}`);
   const ato = s.at && objectById(stage, s.at);
-  const at = ato ? `${ato.name} ${ato.kind === 'spot' && ato.safe ? '안(숨어 있다)' : '앞'}` : spotLabel(stage, s);
+  const at = ato ? `${nameOf(s, ato)} ${ato.kind === 'spot' && ato.safe ? '안(숨어 있다)' : '앞'}` : spotLabel(stage, s);
   const n = s.noticed && objectsIn(stage, s).find(o => o.id === s.noticed);
   return {
     goal: stage.goal,
     facing: stage.areas[s.area]?.compass === false ? '' : compassText(pose),   // compass: false = 구역 좌표가 실제 방위와 다른 곳(돌려 놓은 곁길)
     location: `${areaName(stage, s.area)} · ${at}`,
+    passing: passing ? nameOf(s, passing) : '',
     note: [stage.aiNote, stage.areas[s.area]?.aiNote].filter(Boolean).join(' '),
     scenery: stage.areas[s.area]?.scenery || '',
     asking: s.asking || '',

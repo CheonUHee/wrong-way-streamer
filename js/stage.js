@@ -195,19 +195,22 @@ function entryPose(areaId, entryId) {
   const fx = e.look[0] - e.pos[0], fz = e.look[2] - e.pos[1], l = Math.hypot(fx, fz) || 1;
   return { x: e.pos[0], z: e.pos[1], fx: fx / l, fz: fz / l, area: areaId };
 }
-export function context(p) {
+export function context(p, said = []) {   // said: 이번 턴 플레이어가 한 말(표식 이름을 말하면 그 틈새를 알게 된다)
   // 찍어 둔 시선이 없거나 다른 구역의 것이면 지금 화면을 쓴다.
   // 화면이 아직 앞 구역이면(구역을 옮기는 걸음·암전 중) 새 구역 입구에서 보게 될 시선으로 계산한다:
   // 전에는 덤불 길의 카메라로 공터 물건의 방향을 재서 동쪽 길이 "왼쪽"으로 나왔다
   if (!p || p.area !== S.area) p = view.viewArea() === S.area ? view.pose() : entryPose(S.area, S.entry);
+  core.reveal(stage, S, p, said);
   const c = core.promptContext(stage, S, p);
   // 걷는 중: 규칙 판정은 걷기 시작할 때 끝나 S.at이 이미 목적지다. 그대로 알리면 "벌써 틈새 안"이라고 여겨
   // 길 한가운데서 "가장 가까운 틈새에 숨어!"를 듣고도 제자리에 섰다(스테이지 3). 아직 도착 전이라고 알린다
   if (walking && before && walkTo) {
-    const name = id => core.objectById(stage, id)?.name;
+    const name = id => { const o = core.objectById(stage, id); return o && core.nameOf(S, o); };
     const to = name(walkTo), from = before.at ? name(before.at) : core.spotLabel(stage, before);
     const out = stage.areas[before.area]?.hazard ? ', 지금은 숨을 곳 밖 길 위라 바위에 맞을 수 있다' : '';
     c.location = `${core.areaName(stage, before.area)} · ${from}에서 ${to}${core.josa(to, '으로', '로')} 걸어가는 중(아직 도착하지 않았다${out})`;
+    // 지금 어느 숨을 곳 옆을 지나는지(플레이어가 말한 순간의 화면 기준). "숨어"를 들으면 목적지가 아니라 여기로 숨는다
+    if (c.passing && c.passing !== to) c.location += `. 지금 ${c.passing} 바로 옆을 지나는 중`;
   }
   return { ...c, hazard: view.hazardStatus() };
 }
