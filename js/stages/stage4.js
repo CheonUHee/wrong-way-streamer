@@ -2,12 +2,12 @@
    설계 로그: docs/stages/stage4.md
    스테이지 1~3의 기믹을 모두 심화해서 한 번에 쓴다.
    - 대전당(허브): 철창문은 [해골 열쇠로 자물쇠 풀기] + [기름칠한 레버 당기기] 두 가지가 모두 필요하다(아이템 2개를 각각 다른 방에서 구해 온다)
-   - 촛불 회랑: 4단 순서 퍼즐. 단서(명판)는 다른 방(대전당)에 있다. 한별도 명판은 읽지만, 회랑의 어느 촛대가 해골·호박·관·뼈 옆인지는 모른다
+   - 촛불 회랑: 4단 순서 퍼즐. 단서(명판)는 다른 방(대전당)에 있다. 한별도 명판은 읽지만, 회랑의 어느 촛대가 해골·호박·관·묘비 옆인지는 모른다
      (AI에게는 촛대를 위치로만 알려 준다) → 플레이어가 "해골 옆 촛대는 오른쪽 안쪽"처럼 짚어 줘야 한다
    - 보물 창고(위험 구역): 필요한 기름통 바로 옆에 함정 황금 상자. 방해꾼이 큰 후원으로 상자를 민다
    - 해골의 방: 해골 몬스터와 틱택토(js/duel.js). 해골이 X로 먼저 두고, 한별은 8초 안에 칸을 고른다. 플레이어가 칸 그림 이름이나
      위치로 알려 줘야 이긴다. 이기면 출구 철창이 열리고, 비기거나 지면 쓰러져 다시 승부(2026-12-04, 굴러오는 통 탈출로를 대신함)
-   정답: 서쪽 통로 → 촛불 4개(해골→호박→관→뼈) → 상자 속 열쇠 → 대전당 → 동쪽 통로 → 기름통 → 대전당 → 레버에 기름 → 철창에 열쇠 → 레버 → 철창 → 틱택토 승리 → 출구 */
+   정답: 서쪽 통로 → 촛불 4개(해골→호박→관→묘비) → 상자 속 열쇠 → 대전당 → 동쪽 통로 → 기름통 → 대전당 → 레버에 기름 → 철창에 열쇠 → 레버 → 철창 → 틱택토 승리 → 출구 */
 const STONE = { wall: 0x6b6560, wainscot: 0x4e4945, trim: 0x3b3734, ceil: 0x2a2725 };
 const crypt = extra => ({ kind: 'room', h: 4.2, dim: true, colors: STONE, floorColor: 0x3d3935, glowColor: 0xffb46a, floor: { pack: 'dungeon', name: 'floor_tile_large' }, ...extra });
 // flame.at: 촛대 모델(candle_triple) 심지 세 개의 위치(모델 배율 1 기준). 켜지면 물방울 불꽃이 커지고, 꺼지면 줄어들며 사라진다
@@ -82,16 +82,14 @@ export default {
     candle: {
       name: '촛불 회랑',
       env: crypt({ w: 8, d: 10, openings: { east: [{ x: 0, w: 1.6, h: 2.6 }] } }),
-      // 해골·호박·관·뼈가 있다는 것만 말하고 위치는 쓰지 않는다(쓰면 촛대 순서를 AI가 혼자 맞힌다)
-      scenery: '해골, 커다란 호박, 관, 뼈 무더기 같은 으스스한 장식이 여기저기 놓인 좁은 회랑. 촛농 냄새가 난다.',
+      // 해골·호박·관·묘비가 있다는 것만 말하고 위치는 쓰지 않는다(쓰면 촛대 순서를 AI가 혼자 맞힌다)
+      scenery: '해골, 커다란 호박, 관, 낡은 묘비 같은 으스스한 장식이 여기저기 놓인 좁은 회랑. 촛농 냄새가 난다.',
       entries: { fromHall: { pos: [2.6, 0], look: [-4, 1.2, 0] } },
       decor: [
         ['halloween', 'skull', [-3.3, 0, -4.2], 0.5, 1.4],                        // 촛대 옆 표식: 해골
         ['halloween', 'pumpkin_orange', [2.4, 0, -4.3], -0.4, 1.4],              // 호박
         ['halloween', 'coffin', [-3.3, 0, 1.6], Math.PI / 2, 0.8],                // 관
-        ['halloween', 'ribcage', [-1.3, 0.3, 4.2], 0.4, 1.3],                     // 뼈 무더기
-        ['halloween', 'bone_A', [-0.4, 0.1, 4.4], 1.2, 1.5],
-        ['halloween', 'bone_B', [-2, 0.1, 3.7], 0.3, 1.5],
+        ['halloween', 'gravestone', [-1.2, 0, 4.3], 0.2, 1.1],                    // 묘비(전에는 뼈 무더기: 해골과 같은 종류라 한별이 헷갈려 바꿈, 2026-12-05)
         ['dungeon', 'pillar', [3.4, 0, -4.4], 0, 0.5],
         ['dungeon', 'pillar', [3.4, 0, 4.4], 0, 0.5],
       ],
@@ -164,11 +162,11 @@ export default {
     },
     {
       id: 'plaque', area: 'hall', name: '명판', kind: 'sign',
-      label: { text: '💀 ➜ 🎃 ➜ ⚰️ ➜ 🦴', wall: true, y: 1.95, w: 2.3, h: 0.8, bg: '#2a2622', color: '#f3e3c3', board: 0x6d5a3a },
-      clue: '촛불 회랑의 촛대를 켜는 순서(해골 → 호박 → 관 → 뼈). 대전당 북쪽 벽 왼쪽에 걸려 있어서, 회랑에서는 보이지 않는다. 한별도 읽지만, 회랑의 어느 촛대가 무엇 옆인지는 모른다.',
+      label: { text: '💀 ➜ 🎃 ➜ ⚰️ ➜ 🪦', wall: true, y: 1.95, w: 2.3, h: 0.8, bg: '#2a2622', color: '#f3e3c3', board: 0x6d5a3a },
+      clue: '촛불 회랑의 촛대를 켜는 순서(해골 → 호박 → 관 → 묘비). 대전당 북쪽 벽 왼쪽에 걸려 있어서, 회랑에서는 보이지 않는다. 한별도 읽지만, 회랑의 어느 촛대가 무엇 옆인지는 모른다.',
       pos: [-3.1, 0, -5.95], stand: [-3.1, -4.2], look: [-3.1, 2.0, -6],
-      desc: '철창문 왼쪽 벽에 걸린 낡은 명판. 해골 → 호박 → 관 → 뼈 그림이 화살표로 이어져 있다(무언가의 순서 같다)',
-      poke: '명판에 해골 → 호박 → 관 → 뼈 그림이 새겨져 있다. 무슨 순서일까?',
+      desc: '철창문 왼쪽 벽에 걸린 낡은 명판. 해골 → 호박 → 관 → 묘비 그림이 화살표로 이어져 있다(무언가의 순서 같다)',
+      poke: '명판에 해골 → 호박 → 관 → 묘비 그림이 새겨져 있다. 무슨 순서일까?',
     },
     { id: 'westPass', area: 'hall', name: '서쪽 통로', kind: 'spot', solid: false, exit: 'candle@fromHall', pos: [-5.9, 0, 0], stand: [-5.2, 0], look: [-7, 1.3, 0], desc: '왼쪽 벽의 통로. 안쪽에서 촛불 냄새가 난다' },
     { id: 'eastPass', area: 'hall', name: '동쪽 통로', kind: 'spot', solid: false, exit: 'vault@fromHall', pos: [5.9, 0, 0], stand: [5.2, 0], look: [7, 1.3, 0], desc: [['gateOpen', '오른쪽 벽의 통로. 보물 창고로 이어진다'], '오른쪽 벽의 통로. 안쪽이 금빛으로 번쩍인다'] },   // 퍼즐을 다 풀면(철창문 열림) 금빛으로 꾀지 않는다
@@ -178,7 +176,7 @@ export default {
     candle('candleFarRight', '오른쪽 안쪽 촛대', [-2.5, 0, -3.6], [-2.1, -2.4], 'c1', '오른쪽 맨 안쪽 구석의 꺼진 촛대'),   // 해골 옆
     candle('candleNearRight', '오른쪽 앞 촛대', [1.6, 0, -3.7], [1.4, -2.5], 'c2', '들어와서 바로 오른쪽 벽 앞의 꺼진 촛대'),   // 호박 옆
     candle('candleFar', '정면 안쪽 촛대', [-2.4, 0, 0.4], [-1.4, 0.4], 'c3', '정면 맨 안쪽 벽 앞의 꺼진 촛대'),               // 관 옆
-    candle('candleLeft', '왼쪽 촛대', [0.2, 0, 3.4], [0.4, 2.2], 'done', '왼쪽 벽 앞의 꺼진 촛대'),                           // 뼈 옆
+    candle('candleLeft', '왼쪽 촛대', [0.2, 0, 3.4], [0.4, 2.2], 'done', '왼쪽 벽 앞의 꺼진 촛대'),                           // 묘비 옆
     {
       id: 'chest', area: 'candle', name: '돌 상자', kind: 'chest', openWhen: 'done',
       model: { pack: 'dungeon', name: 'chest', scale: 0.55 }, rotY: Math.PI / 2,
@@ -204,10 +202,10 @@ export default {
       desc: '안쪽에서 번쩍번쩍 빛나는 커다란 황금 보물 상자',
     },
     {
-      id: 'oil', area: 'vault', name: '빨간 통', showIf: '!oilTaken',
-      model: { pack: 'proto', name: 'Can_A', tint: 0xd8433a }, pos: [2.4, 0, 1.6], stand: [1.3, 1.6], look: [2.4, 0.3, 1.6], solid: false,
+      id: 'oil', area: 'vault', name: '기름통', showIf: '!oilTaken',   // 이름은 '기름통': 가방의 기름통을 레버에 쓰는 것과 바로 이어지게
+      model: { pack: 'proto', name: 'Can_A', tint: 0x2f6fc4 }, pos: [2.4, 0, 1.6], stand: [1.3, 1.6], look: [2.4, 0.3, 1.6], solid: false,   // 가방 아이콘 🛢️(파란 드럼통)과 같은 색(전에는 빨간 통이라 주운 뒤 색이 달라졌다)
       fx: { sparkle: {} },   // 주울 수 있는 아이템이라는 표시(배경 소품과 구분). 해골 열쇠·스테이지 1 아이템과 같은 반짝이
-      desc: '황금 상자 옆 바닥에 놓인 작은 빨간 통',
+      desc: '황금 상자 옆 바닥에 놓인 작은 파란 기름통',
     },
     { id: 'backFromVault', area: 'vault', name: '대전당으로 가는 통로', kind: 'spot', solid: false, exit: 'hall@fromVault', pos: [-3.9, 0, 0], stand: [-3.3, 0], look: [-5, 1.3, 0], desc: '왼쪽, 대전당으로 돌아가는 통로' },
 
@@ -241,14 +239,15 @@ export default {
     { target: 'lever', if: 'gateOpen', say: '레버는 이미 내려가 있다' },
     { target: 'lever', if: ['oiled', 'unlocked'], sfx: 'gate', do: ['set:gateOpen', 'checkpoint'], say: '레버를 당기자 끼기기긱… 철창문이 천천히 위로 올라갔다!' },
     { target: 'lever', if: 'oiled', say: '레버가 반쯤 내려가다 덜컥 걸렸다. 철창의 해골 자물쇠가 아직 잠겨 있다' },
-    { target: 'lever', say: '레버가 녹슬어서 꿈쩍도 하지 않는다' },
+    // 화면 알림도 띄운다: 끼긱 소리만 나서, 소리를 놓친 플레이어는 레버가 왜 안 움직이는지 몰랐다(2026-12-05)
+    { target: 'lever', toast: '🔩 레버가 녹슬어서 꿈쩍도 하지 않는다', say: '레버가 녹슬어서 꿈쩍도 하지 않는다' },
 
-    // 촛불 회랑: 해골(오른쪽 안쪽) → 호박(오른쪽 앞) → 관(정면 안쪽) → 뼈(왼쪽). 틀리면 전부 꺼진다
+    // 촛불 회랑: 해골(오른쪽 안쪽) → 호박(오른쪽 앞) → 관(정면 안쪽) → 묘비(왼쪽). 틀리면 전부 꺼진다
     // 켜기: 만지기(interact)든 아이템 쓰기(use, 예: "기름으로 불 붙여")든 같은 결과. 아이템은 닳지 않는다
     // 결과 문장도 위치로만 말한다(해골·호박 같은 표식을 말하면 AI가 짝을 알아채 혼자 푼다)
     { target: 'candleFarRight', on: ['interact', 'use'], if: ['!c1', '!done'], sfx: 'candle.on', do: ['set:c1', 'ask:하나 붙었다! 명판 다음 그림은 호박이었지? 호박 옆 촛대는 어디야?'], say: '오른쪽 안쪽 촛대에 불을 붙였다. 화르륵' },
     { target: 'candleNearRight', on: ['interact', 'use'], if: ['c1', '!c2'], sfx: 'candle.on', do: ['set:c2', 'ask:두 개째! 다음은 관 그림이었어. 관 옆 촛대는 어디야?'], say: '오른쪽 앞 촛대에 불을 붙였다. 화르륵' },
-    { target: 'candleFar', on: ['interact', 'use'], if: ['c2', '!c3'], sfx: 'candle.on', do: ['set:c3', 'ask:세 개째! 마지막은 뼈 그림이야. 뼈 옆 촛대는 어디야?'], say: '정면 안쪽 촛대에 불을 붙였다. 화르륵' },
+    { target: 'candleFar', on: ['interact', 'use'], if: ['c2', '!c3'], sfx: 'candle.on', do: ['set:c3', 'ask:세 개째! 마지막은 묘비 그림이야. 묘비 옆 촛대는 어디야?'], say: '정면 안쪽 촛대에 불을 붙였다. 화르륵' },
     { target: 'candleLeft', on: ['interact', 'use'], if: ['c3', '!done'], sfx: ['candle.on', 'chest.open'], do: ['set:done', 'checkpoint'], say: '마지막 촛대에 불을 붙이자 덜컹! 가운데 돌 상자의 뚜껑이 열렸다' },
     { target: CANDLES, on: ['interact', 'use'], if: 'done', say: '촛불이 모두 켜져 있다' },
     // puff: 고른 촛대에 불이 잠깐 붙었다가(화면 연출) 모두 함께 꺼진다. 오답이어도 "불은 붙었는데 꺼졌다"가 보인다
@@ -261,7 +260,7 @@ export default {
     { target: 'chest', on: 'any', if: 'done', say: '열린 상자다. 안은 이제 비어 있다' },
 
     // 보물 창고: 기름통은 챙기고, 황금 상자는 함정
-    { target: 'oil', on: ['pickup', 'interact'], do: ['set:oilTaken', 'give:oil'], say: '빨간 통을 주웠다. 기름통이다' },
+    { target: 'oil', on: ['pickup', 'interact'], do: ['set:oilTaken', 'give:oil'], say: '기름통을 주웠다' },
     { target: 'goldChest', on: 'any', do: ['enemy:guard', 'die:황금 상자에 손을 대는 순간 해골 기사가 튀어나와 한 대 맞고 쓰러졌다'], say: '황금 상자를 건드리자 해골 기사가 튀어나왔다' },
 
     // 해골의 방: 칸 고르기(js/duel.js가 카운트다운이 끝나면 고른 칸에 O를 둔다). 승리는 게임이 내리는 판정(on: 'duel')

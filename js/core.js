@@ -4,7 +4,7 @@
    상태(state)는 스테이지 데이터와 분리된 평범한 객체라 복제·비교가 쉽다.
    perform()은 규칙을 즉시 판정하고, 화면이 재생할 effects 목록을 돌려준다. */
 
-export const ACTION_TYPES = ['move', 'interact', 'pickup', 'use', 'explore', 'idle'];
+export const ACTION_TYPES = ['move', 'interact', 'pickup', 'use', 'explore', 'turn', 'idle'];
 
 /* ── 상태 ── */
 export function createState(stage) {
@@ -142,6 +142,14 @@ export function perform(stage, s, a) {
   if (a.type === 'explore' && stage.areas[s.area]?.stay) return { result: '판 위에서 고개만 두리번거렸다', effects };
   if (a.type === 'explore' && stage.areas[s.area]?.hazard) return { result: '무서워서 그 자리에서 고개만 내밀고 주변을 둘러봤다', effects };
   if (a.type === 'explore') { s.at = null; s.near = '구역 안을 돌아다니며 둘러보는 중'; return { result: '주변을 두리번거리며 돌아다녔다', effects: [{ type: 'explore' }] }; }
+  // turn: 걷지 않고 그 자리에서 몸을 돌린다(target: 뒤·왼쪽·오른쪽). 전에는 이런 행동이 없어 "뒤 돌아봐"를 들어도
+  // 돌아볼 수 없었다(2026-12-05). 돌고 나면 화면이 바뀌므로 다음 판단의 [지금 화면 기준] 방향도 새 화면으로 계산된다
+  if (a.type === 'turn') {
+    const dir = /뒤|back/.test(a.target) ? '뒤' : /왼|left/.test(a.target) ? '왼쪽' : /오른|right/.test(a.target) ? '오른쪽' : null;
+    if (!dir) return { result: '어느 쪽으로 돌지 몰라 제자리에 서 있다', effects };
+    if (stage.areas[s.area]?.stay) return { result: '판 위에서 고개만 두리번거렸다', effects };
+    return { result: dir === '뒤' ? '그 자리에서 뒤로 돌아봤다' : `그 자리에서 ${dir}으로 몸을 돌렸다`, effects: [{ type: 'turn', dir }] };
+  }
   const o = objectsIn(stage, s).find(v => v.id === a.target);
   if (a.type === 'idle' || !o) return { result: '제자리에 서 있다', effects };
 
@@ -181,6 +189,8 @@ export function perform(stage, s, a) {
 
   if (a.type !== 'move') effects.push({ type: 'act', kind: a.type, obj: o.id });
   if (r.sfx) effects.push({ type: 'sfx', ids: [].concat(r.sfx) });   // 규칙에 붙인 소리(예: 'correct:1', 'gate')
+  // 규칙에 붙인 화면 알림: 소리만으로는 놓치기 쉬운 결과를 플레이어에게 글로 보여 준다(예: 녹슨 레버)
+  if (r.toast) effects.push({ type: 'toast', text: r.toast });
   applyDo(stage, s, r.do, effects, o);
   effects.push({ type: 'render' });
   return { result: r.say || `${o.name}에 무언가 했다`, effects };
@@ -247,7 +257,10 @@ export function relDir(pose, pos) {
   const ahead = dx * pose.fx + dz * pose.fz, right = dx * -pose.fz + dz * pose.fx;
   const ang = Math.atan2(right, ahead) * 180 / Math.PI, side = ang > 0 ? '오른쪽' : '왼쪽', a = Math.abs(ang);
   const dir = a < 25 ? '정면' : a < 65 ? `${side} 앞` : a < 115 ? side : a < 155 ? `${side} 뒤` : '뒤';
-  return `${dir} ${Math.round(dist)}m`;
+  // 시계 방향(12시 = 정면, 3시 = 오른쪽): 촛불 회랑에서 "7시 방향으로 가"를 처음 들어왔을 때 기준으로 풀어
+  // 해골 촛대 앞에서 관 촛대가 아니라 뼈 촛대로 갔다(2026-12-05). 지금 화면 기준 시각을 같이 적어 준다
+  const hour = ((Math.round(ang / 30) % 12) + 12) % 12 || 12;
+  return `${dir} ${Math.round(dist)}m, ${hour}시 방향`;
 }
 
 // 화면이 향한 방위(북 = -z, 동 = +x). "왼쪽·오른쪽"을 동서남북으로 옮겨 적을 때 쓴다.

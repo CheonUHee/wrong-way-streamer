@@ -26,8 +26,9 @@ function applyTurn(out, msgs) {
   S.last = result; S.noticed = null;                          // 눈에 띈 것은 한 번 전달하면 잊는다
   // 왼쪽·오른쪽이 들어간 말은 그때 화면의 방위를 붙여 둔다: "나무 길은 왼쪽 길이야"가 나중에 다른 쪽을 보고 들은 "왼쪽 길로 가"와 섞여
   // 호박 길(지금 왼쪽) 대신 나무 길로 갔다(스테이지 2, Gemini로 재현: 방향을 바로 알려 줘도 4번 중 4번 나무 길)
-  const dirNote = m => { const c = /왼|오른|앞|뒤/.test(m.text) && current().areas[m.pose?.area]?.compass !== false && compass(m.pose);
-    return c ? ` (이 말을 들을 때 화면: 왼쪽=${c.left}, 오른쪽=${c.right}, 정면=${c.front})` : ''; };
+  // "7시 방향"처럼 시계로 말한 것도 같다(2026-12-05: 촛불 회랑에서 처음 들어왔을 때 기준으로 풀었다)
+  const dirNote = m => { const c = /왼|오른|앞|뒤|\d+\s*시/.test(m.text) && current().areas[m.pose?.area]?.compass !== false && compass(m.pose);
+    return c ? ` (이 말을 들을 때 화면: 왼쪽(9시)=${c.left}, 오른쪽(3시)=${c.right}, 정면(12시)=${c.front}, 뒤(6시)=${c.back})` : ''; };
   msgs.forEach(m => S.history.push(`${m.nick}(${m.kind === 'dona' ? '후원' : '채팅'}): ${m.text}${dirNote(m)}`));
   if (wasAsking && S.asking === st0.asking) S.asking = null;   // 대답을 들었거나 기다리다 지쳤다(이번 행동이 새로 물은 건 남긴다)
   S.history.push(`한별(나): ${line}`, `결과: ${result}`);

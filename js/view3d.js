@@ -312,6 +312,13 @@ const token = (() => {
 })();
 // 고개를 그쪽으로 돌린다(걷지 않음). 틱택토가 끝나 1인칭으로 돌아올 때 바닥 칸 대신 해골·출구 쪽을 보게
 export const lookTo = p => { focus.set(...lift(p)); };
+// 제자리에서 몸 돌리기(한별의 turn 행동): 지금 화면 기준 뒤·왼쪽·오른쪽을 본다. 돌아가는 동안 기다린다
+export function turn(dir) {
+  const p = pose(), [dx, dz] = dir === '뒤' ? [-p.fx, -p.fz] : dir === '왼쪽' ? [p.fz, -p.fx] : [-p.fz, p.fx];
+  finishWalk(); glance = null; idleSince = simT;
+  focus.set(...lift([p.x + dx * 4, 1.3, p.z + dz * 4]));
+  return new Promise(r => setTimeout(r, 900));
+}
 export function setOverhead(spec) {
   overhead = spec || null;
   token.visible = !!overhead; arms.r.visible = arms.l.visible = !overhead;
