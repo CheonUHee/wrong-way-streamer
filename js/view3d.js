@@ -32,6 +32,8 @@ host.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.01, 80);
+// 내려다보는 카메라(해골의 방 틱택토). 켜져 있으면 화면은 이 카메라로 그리고, 한별의 위치는 말(token)로 보여 준다
+const topCam = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 80);
 scene.add(camera);
 const envGroup = new THREE.Group(), objGroup = new THREE.Group(), enemyGroup = new THREE.Group();
 // 소품 편집기(테스트 모드) 전용: 편집 중인 소품과 놓기 전 미리보기. 구역을 새로 만들어도 지우지 않는다(편집기가 관리)
@@ -43,6 +45,7 @@ function resize() {
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  topCam.aspect = w / h; topCam.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host);
 
@@ -251,6 +254,69 @@ function labelPlane(text, color = '#2a1a12', w = 0.8, h = 0.48, bg = '#d9b98a') 
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
 }
+// 칸 그림: 그림 문자를 그린 뒤 밝기만 남겨 뼈색 한 가지로 칠한다(색으로는 구분할 수 없게)
+const picCache = new Map();
+function tilePic(icon) {
+  if (picCache.has(icon)) return picCache.get(icon);
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.font = '150px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 128, 120);
+  const d = g.getImageData(0, 0, 256, 256), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue;
+    const lum = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255, f = 0.5 + 0.5 * lum;
+    p[i] = 236 * f; p[i + 1] = 224 * f; p[i + 2] = 200 * f;
+  }
+  g.putImageData(d, 0, 0);
+  picCache.set(icon, c);
+  return c;
+}
+function drawTile(e, mark) {
+  const { g, tex } = e.tile, o = e.spec;
+  e.tile.mark = mark;
+  g.fillStyle = '#2f2a26'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#6e6152'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
+  g.globalAlpha = mark ? 0.45 : 1; g.drawImage(tilePic(o.tile?.icon || '?'), 0, 0); g.globalAlpha = 1;
+  g.lineCap = 'round'; g.shadowBlur = 18;
+  if (mark === 'X') {
+    g.strokeStyle = '#ff4a3d'; g.shadowColor = '#ff2a1a'; g.lineWidth = 26;
+    g.beginPath(); g.moveTo(58, 58); g.lineTo(198, 198); g.moveTo(198, 58); g.lineTo(58, 198); g.stroke();
+  } else if (mark === 'O') {
+    g.strokeStyle = '#4ab8ff'; g.shadowColor = '#1a8cff'; g.lineWidth = 24;
+    g.beginPath(); g.arc(128, 128, 72, 0, Math.PI * 2); g.stroke();
+  }
+  g.shadowBlur = 0;
+  tex.needsUpdate = true;
+}
+// 해골 몬스터 애니메이션. once: 한 번 하고 Idle_A로 / hold: 마지막 자세에서 멈춤(쓰러짐)
+export function bossAnim(id, name, opt = {}) {
+  const e = OBJ[id]; if (!e) return;
+  if (!e.mixer) { e.pendingAnim = name; e.pendingOpt = opt; return; }
+  const clip = e.clips[name]; if (!clip) return;
+  e.mixer.stopAllAction(); e.holdAnim = !!opt.hold;
+  const a = e.mixer.clipAction(clip); a.reset();
+  if (opt.once || opt.hold) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+  a.play();
+}
+// 내려다보기: spec = { pos, look, fov } 또는 null(1인칭으로 돌아옴)
+let overhead = null;
+const token = (() => {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xff8ab8, toneMapped: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.13; g.add(ring);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 0.5, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); body.position.y = 0.3; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshBasicMaterial({ color: 0xd3e7a5, toneMapped: false })); head.position.y = 0.66; g.add(head);
+  g.visible = false; scene.add(g);
+  return g;
+})();
+// 고개를 그쪽으로 돌린다(걷지 않음). 틱택토가 끝나 1인칭으로 돌아올 때 바닥 칸 대신 해골·출구 쪽을 보게
+export const lookTo = p => { focus.set(...lift(p)); };
+export function setOverhead(spec) {
+  overhead = spec || null;
+  token.visible = !!overhead; arms.r.visible = arms.l.visible = !overhead;
+  if (overhead) { topCam.fov = overhead.fov || 60; topCam.position.set(...overhead.pos); topCam.lookAt(...overhead.look); topCam.updateProjectionMatrix(); }
+}
 function buildObject(o) {
   const root = new THREE.Group(), e = { spec: o, root, open: 0, down: 0, mats: [] };
   const m = o.model || {};
@@ -296,6 +362,29 @@ function buildObject(o) {
     const base = box(0.5, 0.8, 0.5, mat(o.baseColor ?? 0x9a9a92, { roughness: 1 })); base.position.y = 0.4; root.add(base);
     e.cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.12, 24), mat(o.color ?? 0xd8433a, { roughness: 0.5 }));
     e.cap.position.y = 0.86; root.add(e.cap);
+  } else if (o.kind === 'tile') {
+    // 틱택토 칸: 바닥에 깔린 석판. 그림은 모두 같은 뼈색(외곽 형태로만 구분), 위에 X(빨강)·O(파랑)가 그려진다
+    const size = o.tile?.size || 1.4, c = document.createElement('canvas'); c.width = c.height = 256;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    slab.rotation.x = -Math.PI / 2; slab.position.y = 0.09; root.add(slab);   // 바닥 타일 모델 윗면(약 0.05m)보다 위
+    // 고른 칸 표시: 노란 테두리가 깜빡인다
+    const fc = document.createElement('canvas'); fc.width = fc.height = 128;
+    const fg = fc.getContext('2d'); fg.strokeStyle = '#ffe14a'; fg.lineWidth = 12; fg.strokeRect(6, 6, 116, 116);
+    const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+    e.selMesh = new THREE.Mesh(new THREE.PlaneGeometry(size + 0.08, size + 0.08), new THREE.MeshBasicMaterial({ map: ft, transparent: true, toneMapped: false, depthWrite: false }));
+    e.selMesh.rotation.x = -Math.PI / 2; e.selMesh.position.y = 0.11; e.selMesh.visible = false; root.add(e.selMesh);
+    e.tile = { c, g: c.getContext('2d'), tex, mark: undefined };
+    drawTile(e, null);
+  } else if (o.kind === 'boss') {
+    // 해골 몬스터: 애니메이션(Rig_Medium)을 계속 재생한다. 초록빛 조명은 fx가 아니라서 한별의 시선을 뺏지 않는다
+    Promise.all([loadModel(root), clips()]).then(([mod, C]) => {
+      if (!mod) return;
+      e.mixer = new THREE.AnimationMixer(mod); e.clips = C; mixers.push(e.mixer);
+      e.mixer.addEventListener('finished', () => { if (!e.holdAnim) bossAnim(o.id, 'Idle_A'); });
+      bossAnim(o.id, e.pendingAnim || 'Idle_A', e.pendingOpt || {});
+    });
+    const l = new THREE.PointLight(0x7cffb0, 2.2, 5, 2); l.position.set(0, 1.6, 0.6); root.add(l);
   } else if (o.kind === 'spot') {
     // 보이지 않는 자리(틈새 같은 곳). 모습은 구역의 지형·소품이 만든다
   } else {
@@ -395,6 +484,7 @@ export function loadArea(stage, s, areaId, entryId) {
   pops.length = 0;
   mixers.length = 0;
   for (const k in OBJ) delete OBJ[k];
+  setOverhead(null);
   const area = stage.areas[areaId];
   slope = area.env.slope || 0; curArea = area; curAreaId = areaId;
   setHazard(area.hazard);
@@ -417,7 +507,7 @@ export function loadArea(stage, s, areaId, entryId) {
   render(stage, s); resize();
   spots = wanderSpots(area, stage.objects.filter(o => o.area === areaId));
   wanderAt = nextWander(simT); autonomy = true;
-  hooks.area(stage, areaId);
+  areaFns.forEach(fn => fn(stage, areaId));
 }
 // 소품 편집기용
 let decorHidden = false;
@@ -426,7 +516,8 @@ export function setDecorHidden(on) {
   envGroup.children.forEach(m => { if (m.userData.decorIdx != null) m.visible = !on; });
 }
 export const liftPos = p => lift(p);
-export const onArea = fn => { hooks.area = fn; };   // 구역을 새로 만들 때마다 알린다
+const areaFns = [];
+export const onArea = fn => { areaFns.push(fn); };   // 구역을 새로 만들 때마다 알린다
 let curArea = null, curAreaId = null;
 export const viewArea = () => curAreaId;   // 지금 화면에 그려진 구역(구역을 옮기는 걸음·암전 중에는 상태의 구역과 다르다)
 
@@ -538,6 +629,11 @@ export function render(stage, s) {
     e.sunk = on(o.sinkWhen); e.revealed = !o.label?.showIf || on(o.label.showIf);
     if (e.armMat) { const shiny = on(o.shinyWhen); e.armMat.color.set(shiny ? 0xd5dbe6 : 0x9a6a48); e.armMat.metalness = shiny ? 0.9 : 0.3; }
     e.fxOff = { glow: on(o.fx?.glow?.offWhen), sparkle: on(o.fx?.sparkle?.offWhen), flame: on(o.fx?.flame?.offWhen) };
+    if (e.tile) {
+      const mark = s.flags[`X:${o.id}`] ? 'X' : s.flags[`O:${o.id}`] ? 'O' : null;
+      if (mark !== e.tile.mark) drawTile(e, mark);
+      e.sel = s.pick === o.id;
+    }
   }
 }
 
@@ -895,12 +991,14 @@ function step(maxDt) {
     if (o.fx?.anim === 'dance') { body.rotation.z = Math.sin(t * 6) * 0.22; body.rotation.y = Math.sin(t * 1.5) * 0.6; body.position.y = Math.abs(Math.sin(t * 6)) * 0.08; }
     if (o.fx?.anim === 'bob') { body.position.y = Math.abs(Math.sin(t * 3.5)) * 0.15; body.scale.y = (o.model?.scale ?? S) * (1 + Math.sin(t * 7) * 0.04); }
     if (o.fx?.anim === 'spin') body.rotation.y = t * 1.5;
+    if (e.selMesh) { e.selMesh.visible = !!e.sel; e.selMesh.material.opacity = 0.55 + 0.45 * Math.sin(t * 9); }
   }
 
-  renderer.render(scene, camera);
+  if (overhead) { token.position.set(camera.position.x, gy(camera.position.z), camera.position.z); token.position.y += walking ? Math.abs(Math.sin(bob)) * 0.06 : 0; }
+  renderer.render(scene, overhead ? topCam : camera);
 }
 resize();
 requestAnimationFrame(frame);
 // 개발용: 주소에 ?shot 이 있으면 지금 화면을 JPEG 데이터로 돌려주는 함수를 연다(화면 검증 자동화)
-if (hasFlag('shot')) window.__shot = () => { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); };
-if (hasFlag("shot")) { window.__obj = OBJ; window.__hz = () => hz; window.__pops = pops; window.__view = (pos, look, h = 0) => { viewFrom(pos, look); fly = h; }; window.__arms = v => { arms.r.visible = arms.l.visible = v; }; window.__cam = () => [+camera.position.x.toFixed(2), +camera.position.z.toFixed(2)]; window.__project = (x, y, z) => { const v = new THREE.Vector3(x, gy(z) + y, z).project(camera); return [v.x, v.y, renderer.domElement.width, renderer.domElement.height]; }; }   // 개발용: 오브젝트·위험 상태 확인
+if (hasFlag('shot')) window.__shot = () => { renderer.render(scene, overhead ? topCam : camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); };
+if (hasFlag("shot")) { window.__scene = scene; window.__obj = OBJ; window.__hz = () => hz; window.__pops = pops; window.__view = (pos, look, h = 0) => { viewFrom(pos, look); fly = h; }; window.__arms = v => { arms.r.visible = arms.l.visible = v; }; window.__cam = () => [+camera.position.x.toFixed(2), +camera.position.z.toFixed(2)]; window.__project = (x, y, z) => { const v = new THREE.Vector3(x, gy(z) + y, z).project(camera); return [v.x, v.y, renderer.domElement.width, renderer.domElement.height]; }; }   // 개발용: 오브젝트·위험 상태 확인

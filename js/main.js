@@ -7,6 +7,7 @@ import { compass } from './core.js';
 import * as sfx from './sfx.js';
 import * as tutorial from './tutorial.js';
 import { started } from './intro.js';
+import * as duel from './duel.js';
 sfx.initPanel();
 $('guideReplay').onclick = () => tutorial.replay();   // 📖 플레이 가이드 다시 보기
 import './testmode.js';
@@ -68,6 +69,8 @@ async function turn() {
   const walkStop = pending.some(m => m.role === 'me') && canInterrupt();
   if (isTest()) { pending = []; return; }                       // 테스트 모드: AI를 부르지 않는다(꺼질 때 다시 잡는다)
   if (document.hidden || isPaused() || (isBusy() && !walkStop) || state().cleared) return schedule(pending.length ? 500 : 1500);
+  // 해골의 일갈·화면 전환 중에는 기다린다(채팅은 쌓아 두었다가 승부가 시작되면 읽는다)
+  if (duel.blocking()) return schedule(800);
   // 한별이 시청자에게 물어본 뒤에는 대답(채팅·후원)이 올 때까지 스스로 움직이지 않는다(최대 30초)
   if (state().asking && !pending.length && Date.now() - (state().askedAt || 0) < 30000) return schedule(1500);
   // 위험이 다가오는 중(경고·굴러옴)에는 시청자 말 없이 스스로 길에 나서지 않는다(겁이 많은 한별). 말리는 건 시청자 몫
@@ -152,6 +155,9 @@ $('otherDona').onclick = () => viewers.trollNow();   // 방해꾼 후원을 바�
 // 방해꾼·조력자의 말도 스트리머 대기열에 들어간다. 후원은 곧바로 반응, 채팅은 다음 턴에 함께 읽는다
 // 다른 시청자의 후원은 4초 뒤에 반응한다: 플레이어가 후원으로 맞받아칠 틈(가장 나중 후원을 따르므로 같은 턴에 들어오면 플레이어 후원이 이긴다).
 // 1.5초면 방해꾼 후원이 뜨자마자 한별이 움직여 막을 수 없었다(스테이지 3 Gemini 플레이테스트: 바위 길 한가운데 금화로 꾀어 쓰러짐)
+// 틱택토에서 한별 차례가 시작되면 곧바로 턴을 부른다(8초 안에 스스로도 한 칸 고르게)
+duel.onNudge(() => scheduleBy(300));
+duel.onNewGame(() => { pending = []; });
 viewers.connect(m => { pending.push(m); scheduleBy(m.kind === 'dona' ? 4000 : AUTO_DELAY); });
 $('resetBtn').onclick = () => { pending = []; holdView(false); restartStage(); schedule(2000); };
 $('guideBtn').onclick = e => { document.body.classList.toggle('guide'); e.target.classList.toggle('on'); drawBubble(); };

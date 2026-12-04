@@ -55,12 +55,13 @@ for (const stage of targets) {
     for (const k of ['name', 'desc']) if (!o[k]) E(`${w}: ${k} 없음`);
     if (o.pos?.length !== 3 || o.stand?.length !== 2 || o.look?.length !== 3) E(`${w}: pos(3)·stand(2)·look(3) 좌표 확인`);
     if (o.model?.name && !fileExists(o.model.pack, o.model.name)) E(`${w}: 모델 파일 없음 ${o.model.pack}/${o.model.name}`);
-    if (!o.model?.name && !['lever', 'sign', 'button', 'spot'].includes(o.kind)) E(`${w}: model이 없고 코드로 만드는 kind(lever·sign·button·spot)도 아님`);
+    if (!o.model?.name && !['lever', 'sign', 'button', 'spot', 'tile'].includes(o.kind)) E(`${w}: model이 없고 코드로 만드는 kind(lever·sign·button·spot·tile)도 아님`);
     if (o.exit) areaEntry(o.exit, `${w}.exit`);
   }
   for (const [id, en] of Object.entries(stage.enemies || {})) if (!fileExists(en.model.pack, en.model.name)) E(`적 ${id}: 모델 파일 없음`);
 
-  const setFlags = new Set(Object.keys(stage.flags || {}));
+  // runtimeFlags: 규칙이 아니라 게임 코드가 켜는 플래그(예: 틱택토 판의 X·O)
+  const setFlags = new Set([...Object.keys(stage.flags || {}), ...(stage.runtimeFlags || [])]);
   for (const r of stage.rules || []) for (const d of [].concat(r.do || [])) if (d.startsWith('set:')) setFlags.add(d.slice(4));
   const checkConds = (list, where) => {
     for (const c of [].concat(list || [])) {
@@ -86,7 +87,7 @@ for (const stage of targets) {
       if (cmd === 'take' && !itemNames.has(arg)) E(`${w}: take '${arg}' — items에 없는 이름`);
       if (cmd === 'goto') areaEntry(arg, w);
       if (cmd === 'enemy' && !stage.enemies?.[arg]) E(`${w}: 없는 적 '${arg}'`);
-      if (!['set', 'unset', 'give', 'take', 'goto', 'enemy', 'die', 'clear', 'ask', 'checkpoint', 'puff', 'pop', 'react'].includes(cmd)) E(`${w}: 모르는 명령 '${d}'`);
+      if (!['set', 'unset', 'give', 'take', 'goto', 'enemy', 'die', 'clear', 'ask', 'checkpoint', 'puff', 'pop', 'react', 'pick', 'unpick'].includes(cmd)) E(`${w}: 모르는 명령 '${d}'`);
       if (cmd === 'set') setFlags.add(arg);
     }
   };
@@ -167,6 +168,8 @@ for (const stage of targets) {
     for (const o of core.objectsIn(stage, node.s)) {
       for (const type of ['move', 'interact', 'pickup']) acts.push({ type, target: o.id });
       for (const it of new Set(node.s.inv)) acts.push({ type: 'use', target: o.id, item: it });
+      // 게임이 내리는 판정(예: 틱택토 승리 on: 'duel')도 일어날 수 있는 일로 친다
+      for (const r of stage.rules || []) if (r.on === 'duel' && [].concat(r.target).includes(o.id)) acts.push({ type: 'duel', target: o.id, system: true });
     }
     for (const a of acts) {
       const s2 = structuredClone(node.s); s2.history = []; s2.deaths = []; s2.seen = [];

@@ -97,7 +97,9 @@ ${warn ? `[화면 경고] ${warn}
 ` : ''}${snd ? `[들리는 소리] ${snd}
 ` : ''}
 [화면 위 목표] ${$('goal').textContent}
-[한별 말풍선] ${vis($('bubble')) ? $('bubbleText').textContent : '(없음)'}
+${vis($('duelHud')) ? `[화면 위 차례 표시] ${$('duelHud').innerText.replace(/\s+/g, ' ')}
+` : ''}${vis($('duelTalk')) ? `[해골 몬스터 대사] ${$('duelLine').textContent}
+` : ''}[한별 말풍선] ${vis($('bubble')) ? $('bubbleText').textContent : '(없음)'}
 ${dona ? `[화면 후원 알림] ${dona}\n` : ''}[한별 가방] ${inv}
 [내 지갑] ${$('wallet').textContent}⚡
 [읽은 플레이 가이드]

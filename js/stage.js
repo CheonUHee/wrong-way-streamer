@@ -8,6 +8,7 @@ import * as viewers from './viewers.js';
 import { flag } from './env.js';
 import * as sfx from './sfx.js';
 import { STAGES, EXTRA } from './stages/index.js';
+import * as duel from './duel.js';
 
 let idx = 0, stage, S, playing = Promise.resolve(), busy = false;
 export const state = () => S;
@@ -80,6 +81,7 @@ function stopWalk() {
 }
 
 export function perform(a) {
+  if (!a.sys) delete a.system;                                  // 시스템 판정은 게임만 일으킨다(AI 행동에 붙어 와도 지운다)
   if (canInterrupt()) stopWalk();
   if (busy) return '아직 앞의 행동이 끝나지 않았다';
   before = snapshot(S);
@@ -173,6 +175,29 @@ async function onClear() {
   }
 }
 
+/* ── 해골의 방 틱택토(js/duel.js)와 잇기 ── */
+// 이겼다: 해골 오브젝트의 on: 'duel' 규칙(출구 철창 열기)을 판정한다. 하던 걸음은 멈추고, 손 동작 중이면 끝난 뒤에
+async function duelWin() {
+  if (canInterrupt()) stopWalk();
+  while (busy) await playing;
+  const boss = core.objectsIn(stage, S).find(o => o.kind === 'boss');
+  const result = perform({ type: 'duel', target: boss?.id, system: true, sys: true });
+  if (result) S.history.push(`결과: ${result}`);
+}
+// 졌다·비겼다: 쓰러지고, 방에 들어온 순간(체크포인트)에서 다시 승부. 다시 붙는다는 표시(rematch)를 남겨 일갈을 짧게 한다
+function duelLose(reason) {
+  if (!S || S.dead) return;
+  if (busy) { playToken++; view.interrupt(); if (before) { Object.assign(S, before); syncInv(); } }
+  before = null; walking = false; walkTo = null;
+  if (S.checkpoint) S.checkpoint.flags.rematch = true;
+  core.kill(stage, S, reason, '해골 몬스터');
+  busy = true;
+  const st = S;
+  playing = dieAndRespawn(reason).catch(e => console.error(e)).finally(() => { if (st === S) { busy = false; tutorial.check(); } });
+}
+duel.bind({ state: () => S, render: () => view.render(stage, S), note: t => S.history.push(t), win: duelWin, lose: duelLose });
+view.onArea((st, areaId) => duel.enter(st, areaId));
+
 /* 테스트 모드용: 구역 바로 가기, 상태 보기 */
 export function jumpArea(id) {
   if (!stage.areas[id] || busy) return false;
@@ -212,6 +237,8 @@ export function context(p, said = []) {   // said: 이번 턴 플레이어가 �
     // 지금 어느 숨을 곳 옆을 지나는지(플레이어가 말한 순간의 화면 기준). "숨어"를 들으면 목적지가 아니라 여기로 숨는다
     if (c.passing && c.passing !== to) c.location += `. 지금 ${c.passing} 바로 옆을 지나는 중`;
   }
+  const dn = duel.aiNote();
+  if (dn) c.note = [c.note, dn].filter(Boolean).join(' ');
   return { ...c, hazard: view.hazardStatus() };
 }
 export const visibleObjects = () => core.objectsIn(stage, S);

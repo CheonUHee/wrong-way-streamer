@@ -24,7 +24,7 @@ export function respawn(stage, s) {
   const c = s.checkpoint;
   // 입구에 at(오브젝트 id)이 있으면 그 앞에서 일어난다(세이브 포인트 틈새: 다시 일어난 곳이 틈새 안이라는 것을 AI도 안다)
   const at = stage.areas[c.area]?.entries?.[c.entry]?.at || null;
-  Object.assign(s, { area: c.area, entry: c.entry, flags: { ...c.flags }, inv: [...c.inv], at, near: null, noticed: null, asking: null, dead: false });
+  Object.assign(s, { area: c.area, entry: c.entry, flags: { ...c.flags }, inv: [...c.inv], at, near: null, noticed: null, asking: null, pick: null, dead: false });
   s.last = `쓰러졌다가 ${areaName(stage, s.area)}의 ${spotLabel(stage, s)}에서 다시 일어났다`;
   // 최근 기록에는 쓰러지기 전에 숨었던 곳("네 번째 바위 틈새에 쏙 숨었다")이 남아 있어, 다시 일어난 뒤에도 거기 있다고 여겼다(스테이지 3).
   // 위치가 바뀌었다는 것을 기록에 못 박는다
@@ -126,8 +126,20 @@ export function alikeKiller(stage, s, o) {
 export function perform(stage, s, a) {
   const effects = [];
   if (s.cleared || s.dead) return { result: '지금은 움직일 수 없다', effects };
+  // 시스템 판정(system: true): 한별의 행동이 아니라 게임이 내린 결과(예: 틱택토 승리 → on: 'duel' 규칙). 걷지도 손대지도 않는다.
+  // AI가 고르는 행동에는 system이 붙지 않는다(stage.js가 AI 행동에서 지운다)
+  if (a.system) {
+    const so = objectById(stage, a.target), r = so && rulesOf(stage).find(r => matches(r, a, so, s));
+    if (!r) return { result: '', effects };
+    if (r.sfx) effects.push({ type: 'sfx', ids: [].concat(r.sfx) });
+    applyDo(stage, s, r.do, effects, so);
+    effects.push({ type: 'render' });
+    return { result: r.say || '', effects };
+  }
   // explore: 정한 대상 없이 구역 안을 돌아다니며 둘러본다(화면에서 배회 지점으로 걷는다)
   // 굴러오는 위험이 있는 구역에서는 둘러보러 나가지 않고 그 자리에서 고개만 돌린다(틈새에서 나와 맞는 일이 있었다)
+  // stay: 자리를 떠나 돌아다니지 않는 구역(해골의 방: 틱택토 판 위)
+  if (a.type === 'explore' && stage.areas[s.area]?.stay) return { result: '판 위에서 고개만 두리번거렸다', effects };
   if (a.type === 'explore' && stage.areas[s.area]?.hazard) return { result: '무서워서 그 자리에서 고개만 내밀고 주변을 둘러봤다', effects };
   if (a.type === 'explore') { s.at = null; s.near = '구역 안을 돌아다니며 둘러보는 중'; return { result: '주변을 두리번거리며 돌아다녔다', effects: [{ type: 'explore' }] }; }
   const o = objectsIn(stage, s).find(v => v.id === a.target);
@@ -184,7 +196,7 @@ function applyDo(stage, s, list, effects, o) {
     else if (cmd === 'take') { const i = s.inv.indexOf(arg); if (i >= 0) s.inv.splice(i, 1); effects.push({ type: 'lose', item: arg }); }
     else if (cmd === 'goto') {
       const [area, entry = 'start'] = arg.split('@');
-      s.area = area; s.entry = entry; s.at = null; s.near = null; s.noticed = null;
+      s.area = area; s.entry = entry; s.at = null; s.near = null; s.noticed = null; s.pick = null;
       if (stage.areas[area]?.checkpoint !== false) saveCheckpoint(s);   // 위험 구역은 체크포인트로 삼지 않는다
       effects.push({ type: 'goto', area, entry });
       if (!s.visited.includes(area)) { s.visited.push(area); applyDo(stage, s, stage.areas[area]?.enter?.do, effects, o); }
@@ -199,6 +211,9 @@ function applyDo(stage, s, list, effects, o) {
       if (arg) { s.entry = arg; effects.push({ type: 'save' }); }
       saveCheckpoint(s);
     }
+    // pick / unpick: 틱택토에서 O를 둘 칸을 고른다 / 고른 것을 무른다(js/duel.js가 카운트다운이 끝날 때 s.pick에 O를 둔다)
+    else if (cmd === 'pick') s.pick = o?.id || null;
+    else if (cmd === 'unpick') s.pick = null;
     else if (cmd === 'ask') { s.asking = arg; effects.push({ type: 'ask', text: arg }); }
     // puff: 화면 연출만. 대상(촛대)에 불이 잠깐 붙었다가 꺼진다(오답이어도 '붙긴 붙었다'가 보이게). 규칙 판정에는 영향 없음
     // pop: 화면 연출만. 대상(가짜 문)에서 깜짝 장난감이 튀어나왔다 들어간다
@@ -219,7 +234,7 @@ export function kill(stage, s, reason, what = '') {
    - 주기 위험(바위·통)에 맞았으면: 구역의 hazard.lesson(없으면 기본 문장) */
 export function lessonOf(stage, d) {
   if (d.objId) return `${d.obj}${josa(d.obj, '은', '는')} 함정이다. 다시는 손대지 않는다`;
-  return stage.areas[d.area]?.hazard?.lesson || '굴러오는 소리가 날 때 길 한가운데에 있으면 맞는다. 소리가 나면 틈새에 숨고, 지나간 뒤에 움직인다';
+  return stage.areas[d.area]?.hazard?.lesson || stage.areas[d.area]?.lesson || '굴러오는 소리가 날 때 길 한가운데에 있으면 맞는다. 소리가 나면 틈새에 숨고, 지나간 뒤에 움직인다';
 }
 
 /* ── 화면 기준 방향 ──
@@ -256,7 +271,8 @@ export function promptContext(stage, s, pose = null) {
     const area = o.exit.split('@')[0], names = [...new Set(objectsIn(stage, { ...s, area }).filter(v => !v.exit && !isTrap(stage, v)).map(v => v.name))].slice(0, 6);
     return ` → ${areaName(stage, area)}${names.length ? `(${names.join('·')}${josa(names.at(-1), '이', '가')} 있는 곳)` : ''}`;
   };
-  const where = o => pose && o.pos ? ` [지금 화면 기준: ${relDir(pose, o.pos)}]` : '';
+  // noDir: 화면 기준 방향을 붙이지 않는 구역(해골의 방: 위에서 내려다보는 판이라 칸 설명의 '왼쪽 위' 같은 판 위 위치로 찾는다)
+  const where = o => pose && o.pos && !stage.areas[s.area]?.noDir ? ` [지금 화면 기준: ${relDir(pose, o.pos)}]` : '';
   // 굴러오는 위험이 있는 구역: 지금 시선 위치에서 실제로 가장 가까운 숨을 곳(safe)을 표시한다.
   // 전에는 첫 번째 틈새 설명에 "(가장 가까움)"을 고정으로 적어, 두 번째 틈새로 가는 길에서도 지나온 첫 번째가 가장 가깝다고 했다
   const hide = stage.areas[s.area]?.hazard && pose ? objectsIn(stage, s).filter(o => o.safe && o.stand)

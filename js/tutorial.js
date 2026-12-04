@@ -91,6 +91,22 @@ export const ART = {
 // 지금까지 배운 것 전부(작은 도식 다섯 개)
 const inner = k => ART[k].replace(/^<svg[^>]*>|<\/svg>$/g, '');
 ART.finale = svg(defs + ['role', 'describe', 'bag', 'clue', 'boulder', 'order'].map((k, i) => `<g transform="translate(${8 + (i % 3) * 104},${i < 3 ? 4 : 92}) scale(0.32)">${inner(k)}</g>`).join(''));
+// 해골의 방: 3×3 그림 칸(해골 X, 한별 O) + 8초 카운트다운 + 내 채팅
+ART.duel = (() => {
+  const pics = ['🦇', '👻', '🐦', '🗝️', '🎃', '🕷️', '🕯️', '⚰️', '🌙'], marks = { 4: 'X', 0: 'O', 6: 'X' };
+  const cells = pics.map((p, i) => {
+    const x = 22 + (i % 3) * 46, y = 14 + Math.floor(i / 3) * 46, m = marks[i];
+    return `<rect x="${x}" y="${y}" width="42" height="42" rx="4" fill="#2f2a26" stroke="${i === 2 ? C.acc : '#6e6152'}" stroke-width="${i === 2 ? 3 : 1.5}"/>`
+      + `<text x="${x + 21}" y="${y + 28}" font-size="20" text-anchor="middle" opacity="${m ? 0.35 : 0.9}" style="filter:grayscale(1) sepia(.4)">${p}</text>`
+      + (m === 'X' ? `<path d="M${x + 9},${y + 9} L${x + 33},${y + 33} M${x + 33},${y + 9} L${x + 9},${y + 33}" stroke="#ff4a3d" stroke-width="5" stroke-linecap="round"/>` : '')
+      + (m === 'O' ? `<circle cx="${x + 21}" cy="${y + 21}" r="12" fill="none" stroke="#4ab8ff" stroke-width="5"/>` : '');
+  }).join('');
+  return svg(`<rect width="320" height="180" fill="${C.bg}"/>${cells}`
+    + `<rect x="178" y="18" width="126" height="34" rx="8" fill="#0009"/><text x="190" y="40" font-size="12" fill="${C.me}" font-weight="800">⭕ 한별 차례</text><text x="282" y="42" font-size="20" fill="#ff6a6a" font-weight="900" text-anchor="middle">3</text>`
+    + chatLine(178, 70, '나', C.me, '까마귀 칸 막아!', 126)
+    + chatLine(178, 98, '나', C.me, '오른쪽 위!', 126)
+    + `<text x="241" y="140" font-size="11" fill="${C.dim}" text-anchor="middle">그림 이름이나 위치로</text><text x="241" y="156" font-size="11" fill="${C.dim}" text-anchor="middle">8초 안에 알려 주세요</text>`);
+})();
 
 /* ── 창 ── */
 let queue = [], open = false;

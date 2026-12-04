@@ -101,7 +101,8 @@ const snap = v => Math.round(v * 20) / 20;           // 5cm 단위
 const ground = y => (y < 0.3 ? 0 : snap(y));         // 풀·바닥 타일 위면 땅(0)에, 상자·책상 위면 그 높이에 놓는다
 let aim = null, mouse = null;                       // mouse: 캔버스 위 포인터의 화면 좌표(-1~1). 없으면 화면 가운데
 setInterval(() => {
-  if (!on) return;
+  // 편집기가 꺼져 있으면 미리보기를 숨긴다(전에는 처음 고른 덤불이 원점에 계속 보였다: 방 한가운데의 초록 덤불)
+  if (!on) { view.ghostGroup.visible = false; return; }
   aim = view.probe(document.pointerLockElement ? null : mouse);
   view.ghostGroup.visible = !!(ghost && aim.hit);
   if (ghost && aim.hit) {
