@@ -38,6 +38,7 @@ function applyTurn(out, msgs) {
   // 2.5분이 지난 말은 잊는다: 이미 끝난 지시("오른쪽 안쪽 촛대부터")가 남아 계속 되돌아갔다(스테이지 4)
   const now = Date.now(), keep = msgs.filter(m => m.role === 'me').map(m => ({ text: `${m.nick}(${m.kind === 'dona' ? '후원' : '채팅'}): ${m.text}${dirNote(m)}`, at: now }));
   S.heard = [...(S.heard || []).filter(h => now - h.at < 150000), ...keep].slice(-4);
+  viewers.setTrollLine(out.troll);                            // 방해꾼이 다음에 쓸 한 줄(없거나 어긋나면 viewers.js가 틀을 쓴다)
   (Array.isArray(out.viewers) ? out.viewers : []).slice(0, 2)
     .forEach((v, i) => setTimeout(() => viewerLine(String(v).slice(0, 40)), 700 + i * 900));
 }

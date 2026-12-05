@@ -60,9 +60,10 @@ export function speak(role, text, amount = 0) {
 /* ── 즉흥 대사 ── */
 const ok = () => { const s = getState?.(); return s && !s.cleared && !s.dead; };
 // 스트리머를 꾀어낼 대상: 함정(규칙에 die가 있는 것) > 눈길 끄는 것(빛·반짝임·움직임) > 아무거나
+const hits = (o, test) => (stage.rules || []).some(r => [].concat(r.target).includes(o.id) && [].concat(r.do || []).some(test));
 function lure() {
   const s = getState(), objs = objectsIn(stage, s);
-  const trap = objs.filter(o => (stage.rules || []).some(r => [].concat(r.target).includes(o.id) && [].concat(r.do || []).some(d => d.startsWith('die') || d.startsWith('enemy')))
+  const trap = objs.filter(o => hits(o, d => d.startsWith('die') || d.startsWith('enemy'))
     || (o.exit && stage.areas[o.exit.split('@')[0]]?.checkpoint === false));
   const lit = fx => fx && !(fx.offWhen && all(s, fx.offWhen));   // offWhen으로 꺼진 빛은 치지 않는다
   const shiny = objs.filter(o => o.fx && (lit(o.fx.glow) || lit(o.fx.sparkle) || o.fx.anim));
@@ -71,7 +72,70 @@ function lure() {
   const plain = objs.filter(o => o.kind !== 'sign' && !o.clue && o.lure !== false);
   return pick(trap.length && Math.random() < 0.6 ? trap : shiny.length ? shiny : plain.length ? plain : objs);
 }
-const TROLL_LINES = [n => `${n} 개꿀템 같은데 ㅋㅋ 먼저 ㄱㄱ`, n => `${n} 한 번만 만져봐 제발 ㅋㅋㅋ`, n => `야 ${n} 안 보고 가면 후회함`, n => `정답 ${n}임 ㄹㅇ 믿어봐`];
+// 물건 종류에 맞는 꾀는 말. 전에는 틀 네 개에 이름만 끼워 숨는 틈새도 "개꿀템"이라 불렀다(스테이지 3, 2026-12-05)
+// hide: 숨는 곳 / path: 다른 곳으로 이어지는 길·통로 / press: 버튼 / pull: 레버 / open: 상자·문 / place: 틱택토 칸 / item: 주울 수 있는 것 / thing: 그 밖
+// 쓰임이 분명한 것(버튼·레버·문·칸)을 먼저 본다: 틈새 안의 레버는 숨는 곳이 아니라 당기는 것이다(스테이지 3)
+// kind가 없는 문·상자(철창문, 나무 상자)는 이름으로 알아본다. 아이템은 그 물건 자체를 가방에 넣을 때만이다(열쇠를 주는 책상은 아이템이 아니다)
+export function lureKind(o) {
+  if (o.kind === 'button') return 'press';
+  if (o.kind === 'lever') return 'pull';
+  if (o.kind === 'tile') return 'place';
+  if (['chest', 'door', 'gate'].includes(o.kind) || /(상자|문|철창)$/.test(o.name)) return 'open';
+  if (o.safe) return 'hide';
+  if (o.exit) return 'path';
+  if (hits(o, d => d === `give:${o.id}`)) return 'item';
+  return 'thing';
+}
+export const LURE_KIND_TEXT = { hide: '숨는 곳', path: '다른 곳으로 이어지는 길', press: '누르는 버튼', pull: '당기는 레버', open: '여는 상자·문', place: '틱택토 칸(고르면 O를 둔다)', item: '주울 수 있는 물건', thing: '물건' };
+const TROLL_LINES = {
+  hide: [n => `${n} 쪽에 숨어야 안전함 ㄹㅇ`, n => `거기 말고 ${n} 쪽에 숨어 ㅋㅋ`, n => `${n} 쪽이 제일 안전해 보이는데 ㅋㅋ`],
+  path: [n => `${n} 쪽으로 가봐 ㅋㅋ 지름길임`, n => `야 ${n} 쪽 안 가보면 후회함`, n => `정답 ${n} 쪽임 ㄹㅇ 믿어봐`],
+  press: [n => `${n} 눌러봐 ㅋㅋ 뭔가 열릴 듯`, n => `${n}부터 눌러봐 제발`, n => `정답 ${n}임 ㄹㅇ 눌러`],
+  pull: [n => `${n} 당겨봐 ㅋㅋ 뭔가 열릴 듯`, n => `${n}부터 당겨봐 제발`, n => `정답 ${n}임 ㄹㅇ 당겨`],
+  open: [n => `${n} 열어 ㅋㅋ 안에 뭐 있음`, n => `${n} 한 번만 열어봐 제발 ㅋㅋㅋ`, n => `야 ${n} 안 열어보면 후회함`],
+  place: [n => `${n}에 둬 ㅋㅋ 거기가 이기는 자리임`, n => `${n} 골라 ㄹㅇ 믿어봐`, n => `야 ${n} 비었잖아 거기 ㄱㄱ`],
+  item: [n => `${n} 개꿀템 같은데 ㅋㅋ 먼저 ㄱㄱ`, n => `${n} 챙겨 ㄹㅇ 나중에 씀`, n => `${n}부터 주워 ㅋㅋ`],
+  thing: [n => `${n} 한 번만 만져봐 제발 ㅋㅋㅋ`, n => `야 ${n} 안 보고 가면 후회함`, n => `${n} 수상함 ㅋㅋ 확인 ㄱㄱ`],
+};
+/* ── Gemini가 쓴 방해꾼 대사 ──
+   꾈 대상은 게임이 미리 정해 두고(plan), 한별을 부르는 Gemini 호출에 "이 대상으로 꾀는 한 줄"을 같이 부탁한다(추가 호출 없음).
+   받은 줄(setTrollLine)은 방해꾼 차례에 쓴다. 대상이 안 보이거나, 구역이 바뀌었거나, 오래됐거나, 이름이 빠졌으면 틀을 쓴다 */
+let plan = null, planLine = null;
+const LINE_TTL = 90;   // 초
+export function trollPlan() {
+  if (OFF || !lv('troll') || !ok()) return null;
+  const s = getState();
+  const vis = id => objectsIn(stage, s).some(o => o.id === id);
+  if (!plan || plan.area !== s.area || !vis(plan.id)) {
+    const o = lure(); if (!o) return (plan = planLine = null);
+    plan = { id: o.id, name: o.name, kind: lureKind(o), area: s.area }; planLine = null;
+  }
+  return plan;
+}
+// 이름 중 그 물건을 가리키는 낱말: 지금 보이는 다른 물건 이름에 없는 낱말(꾸밈말 제외). 온 이름도 친다
+// 전에는 첫 낱말만 봐서 "작은 상자"를 "상자"라고 부른 줄을 버렸다. "틈새"처럼 여럿에 붙는 낱말로는 어느 것인지 모른다
+const MODIFIERS = new Set(['작은', '큰', '왼쪽', '오른쪽', '정면', '안쪽', '앞', '뒤', '동쪽', '서쪽', '남쪽', '북쪽', '열린', '잠긴', '가는']);
+export function nameMarks(name, others) {
+  const words = name.split(/[ ()]+/).filter(w => w.length > 1 && !MODIFIERS.has(w) && !others.some(n => n.includes(w)));
+  return [name, ...words];
+}
+export function setTrollLine(text) {
+  const t = String(text || '').trim();
+  if (!plan || !t || t.length > 45) return;
+  // 다른 물건 이름이 들어간 말도 버린다: "레버 당기면 철창문 열림"처럼 퍼즐의 답을 흘린다(2026-12-05 Gemini 확인)
+  const others = objectsIn(stage, getState()).filter(o => o.id !== plan.id).map(o => o.name).filter(n => n.length > 1 && !plan.name.includes(n));
+  if (!nameMarks(plan.name, others).some(w => t.includes(w))) return;   // 이름이 빠진 말은 어느 물건인지 모른다
+  if (others.some(n => t.includes(n))) return;
+  // "~하면 …"으로 결과를 말하는 줄도 버린다: 프롬프트로 막아도 레버 대상 8줄 중 7줄이 "당기면 문 열림"이었다(정면·화면 같은 낱말은 뺀다)
+  if (/[가-힣]면(?=[\s,.!?~ㅋ]|$)/.test(t.replace(/(정|측|표|앞|뒷|옆|화)면/g, ''))) return;
+  if (/열림|열릴|열려|열리|여는|멈춤|멈출|멈추/.test(t)) return;   // "저게 문 여는 키임"처럼 조건 없이 결과를 말하는 줄("열어봐"는 남긴다)
+  planLine = { id: plan.id, area: plan.area, text: t, at: now() };
+}
+function trollText(o) {
+  const s = getState();
+  if (planLine && planLine.id === o.id && planLine.area === s.area && now() - planLine.at < LINE_TTL) return planLine.text;
+  return pick(TROLL_LINES[lureKind(o)])(o.name);
+}
 const TROLL_COUNTER = ['ㄴㄴ 그거 함정임 ㅋㅋ 반대로 가', '저 사람 말 듣지 마 ㅋㅋㅋ', '그쪽 아님 ㅋㅋ 딴 데 먼저 봐'];
 const HELPER_AGREE = ['ㄹㅇ 윗분 말 맞음', '그 말대로 해봐', '오 그거 맞는 듯'];
 function helperLine() {
@@ -80,9 +144,12 @@ function helperLine() {
   return pick(['목표부터 다시 읽어봐', '주변에 쓸 만한 거 없나 잘 봐', '방해꾼들 말 듣지 마 ㅋㅋ', '아까 그거 써볼 데 없나?']);
 }
 function trollRandom(forceDona = false) {
-  const o = lure(); if (!o) return;
+  // 미리 정해 둔 대상이 아직 보이면 그걸로(Gemini가 그 대상에 맞춰 쓴 줄을 쓰려고), 아니면 새로 고른다
+  const s = getState(), objs = objectsIn(stage, s);
+  const o = (plan && plan.area === s.area && objs.find(v => v.id === plan.id)) || lure(); if (!o) return;
   const dona = forceDona || Math.random() < DONA_RATE[lv('troll')];
-  speak('troll', pick(TROLL_LINES)(o.name), dona ? DONA_AMOUNT : 0);
+  speak('troll', trollText(o), dona ? DONA_AMOUNT : 0);
+  plan = planLine = null;                                        // 다음 방해는 대상을 새로 정한다
 }
 export const trollNow = () => ok() && trollRandom(true);   // 프로토타입 버튼용
 
