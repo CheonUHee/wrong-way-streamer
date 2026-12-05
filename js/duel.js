@@ -85,6 +85,8 @@ export const onNewGame = fn => { newGame = fn; };
 // 일갈·화면 전환 중에는 한별이 움직이지 않는다
 export const blocking = () => !!G && ['wait', 'talk', 'busy'].includes(G.phase);
 export const active = () => !!G;
+// 한별이 O를 둘 칸을 고르는 8초 동안(이때 온 채팅·후원은 기다리지 않고 바로 읽는다)
+export const hanbyulTurn = () => !!G && G.phase === 'o';
 
 const hud = () => $('duelHud'), talkBox = () => $('duelTalk');
 const nameOf = i => G.stage.objects.find(o => o.id === G.cells[i])?.name || G.cells[i];

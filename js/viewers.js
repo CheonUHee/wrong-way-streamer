@@ -61,8 +61,10 @@ export function speak(role, text, amount = 0) {
 const ok = () => { const s = getState?.(); return s && !s.cleared && !s.dead; };
 // 스트리머를 꾀어낼 대상: 함정(규칙에 die가 있는 것) > 눈길 끄는 것(빛·반짝임·움직임) > 아무거나
 const hits = (o, test) => (stage.rules || []).some(r => [].concat(r.target).includes(o.id) && [].concat(r.do || []).some(test));
+// 꾈 수 있는 물건: 틱택토 칸은 비어 있고 승부가 아직 안 끝났을 때만(찬 칸·끝난 판의 칸으로 꾀면 말이 안 된다)
+const lurable = s => objectsIn(stage, s).filter(o => !(o.kind === 'tile' && (s.flags.duelWon || s.flags[`X:${o.id}`] || s.flags[`O:${o.id}`])));
 function lure() {
-  const s = getState(), objs = objectsIn(stage, s);
+  const s = getState(), objs = lurable(s);
   const trap = objs.filter(o => hits(o, d => d.startsWith('die') || d.startsWith('enemy'))
     || (o.exit && stage.areas[o.exit.split('@')[0]]?.checkpoint === false));
   const lit = fx => fx && !(fx.offWhen && all(s, fx.offWhen));   // offWhen으로 꺼진 빛은 치지 않는다
@@ -105,7 +107,7 @@ const LINE_TTL = 90;   // 초
 export function trollPlan() {
   if (OFF || !lv('troll') || !ok()) return null;
   const s = getState();
-  const vis = id => objectsIn(stage, s).some(o => o.id === id);
+  const vis = id => lurable(s).some(o => o.id === id);
   if (!plan || plan.area !== s.area || !vis(plan.id)) {
     const o = lure(); if (!o) return (plan = planLine = null);
     plan = { id: o.id, name: o.name, kind: lureKind(o), area: s.area }; planLine = null;
@@ -145,7 +147,7 @@ function helperLine() {
 }
 function trollRandom(forceDona = false) {
   // 미리 정해 둔 대상이 아직 보이면 그걸로(Gemini가 그 대상에 맞춰 쓴 줄을 쓰려고), 아니면 새로 고른다
-  const s = getState(), objs = objectsIn(stage, s);
+  const s = getState(), objs = lurable(s);
   const o = (plan && plan.area === s.area && objs.find(v => v.id === plan.id)) || lure(); if (!o) return;
   const dona = forceDona || Math.random() < DONA_RATE[lv('troll')];
   speak('troll', trollText(o), dona ? DONA_AMOUNT : 0);

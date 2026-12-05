@@ -54,7 +54,8 @@ const AUTO_OFF = flag('auto') === 'off';
 function schedule(delay) {
   clearTimeout(turnTimer);
   if (AUTO_OFF && !pending.length) return;
-  const gap = pending.some(m => m.role === 'me') ? MIN_GAP_PLAYER : MIN_GAP;
+  // 해골의 방 한별 차례(8초)에는 다른 시청자 말에도 플레이어 말처럼 빨리 반응한다(안 그러면 O가 먼저 놓인다)
+  const gap = pending.some(m => m.role === 'me') || (pending.length && duel.hanbyulTurn()) ? MIN_GAP_PLAYER : MIN_GAP;
   const wait = Math.max(delay, lastCall + gap - Date.now());
   turnDue = Date.now() + wait;
   turnTimer = setTimeout(turn, wait);
@@ -160,7 +161,7 @@ $('otherDona').onclick = () => viewers.trollNow();   // 방해꾼 후원을 바�
 // 틱택토에서 한별 차례가 시작되면 곧바로 턴을 부른다(8초 안에 스스로도 한 칸 고르게)
 duel.onNudge(() => scheduleBy(300));
 duel.onNewGame(() => { pending = []; });
-viewers.connect(m => { pending.push(m); scheduleBy(m.kind === 'dona' ? 4000 : AUTO_DELAY); });
+viewers.connect(m => { pending.push(m); scheduleBy(duel.hanbyulTurn() ? 1000 : m.kind === 'dona' ? 4000 : AUTO_DELAY); });
 $('resetBtn').onclick = () => { pending = []; holdView(false); restartStage(); schedule(2000); };
 $('guideBtn').onclick = e => { document.body.classList.toggle('guide'); e.target.classList.toggle('on'); drawBubble(); };
 
